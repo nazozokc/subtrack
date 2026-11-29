@@ -11,7 +11,7 @@ hero:
   actions:
     - theme: brand
       text: Get started
-      link: /installation
+      link: /quick-start
     - theme: alt
       text: Browse commands
       link: /commands
@@ -29,28 +29,24 @@ features:
 
 ## Quick start
 
-Install the CLI, then add your first subscription:
+Add your first subscription with `npx` — no installation required:
 
 ```bash
-# Install globally
-npm install -g @subtrack-org/subtrack
-
-# Add a subscription
-subtrack add --name Netflix --price 14.99 --currency USD --cycle monthly --status active
+npx @subtrack-org/subtrack add --name Netflix --price 14.99 --currency USD --cycle monthly --status active
 
 # See what you pay each month
-subtrack payment
+npx @subtrack-org/subtrack payment
 ```
 
-New to subtrack? Follow the [installation guide](./installation), then explore the
-[usage guides](./guides) for common workflows.
+`npx` downloads the CLI on first use. See [quick start](./quick-start) for details, then explore
+the [usage guides](./guides) for common workflows.
 
 ## Explore the docs
 
 <div class="doc-grid">
-  <a class="doc-card" href="./installation">
-    <strong>Installation</strong>
-    <span>npm, pnpm, bun, npx, or build the Rust binary from source.</span>
+  <a class="doc-card" href="./quick-start">
+    <strong>Quick start</strong>
+    <span>Run with npx — no installation required (Node.js 22.5+).</span>
   </a>
   <a class="doc-card" href="./guides">
     <strong>Usage guides</strong>

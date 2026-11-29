@@ -110,11 +110,11 @@ audit_log
 
 ### Contract, vendor & discount fields
 
-`contract_start` / `contract_end` store contract dates (`YYYY-MM-DD`), `auto_renewal` stores whether the subscription renews automatically, `vendor_name` / `vendor_url` record the vendor, `plan_tier` the plan name, and `discount_amount` + `discount_type` (`percentage` or `fixed`) any active discount. Set them with `subtrack add` / `subtrack edit` flags such as `--contractEnd`, `--vendorName`, or `--planTier`. `subtrack list --contract --vendor` shows them as extra columns, and `subtrack review` surfaces upcoming contract expirations.
+`contract_start` / `contract_end` store contract dates (`YYYY-MM-DD`), `auto_renewal` stores whether the subscription renews automatically, `vendor_name` / `vendor_url` record the vendor, `plan_tier` the plan name, and `discount_amount` + `discount_type` (`percentage` or `fixed`) any active discount. Set them with `npx @subtrack-org/subtrack add` / `npx @subtrack-org/subtrack edit` flags such as `--contractEnd`, `--vendorName`, or `--planTier`. `npx @subtrack-org/subtrack list --contract --vendor` shows them as extra columns, and `npx @subtrack-org/subtrack review` surfaces upcoming contract expirations.
 
 ### Suggestions
 
-The `suggestions` table stores candidate subscriptions detected by the scanner or imported with `subtrack receipt`. Each row moves through `pending` → `added` (accepted via `subtrack suggest add <id>`) or `pending` → `dismissed`.
+The `suggestions` table stores candidate subscriptions detected by the scanner or imported with `npx @subtrack-org/subtrack receipt`. Each row moves through `pending` → `added` (accepted via `npx @subtrack-org/subtrack suggest add <id>`) or `pending` → `dismissed`.
 
 ### Config-backed data
 
@@ -134,15 +134,15 @@ The `notes` column stores free-form text notes for a subscription (e.g. "family 
 
 ### Deletion behavior
 
-Deleting a subscription automatically removes its tag associations via `ON DELETE CASCADE`. Orphaned tags (with no subscriptions) can be cleaned up with `subtrack tag prune`.
+Deleting a subscription automatically removes its tag associations via `ON DELETE CASCADE`. Orphaned tags (with no subscriptions) can be cleaned up with `npx @subtrack-org/subtrack tag prune`.
 
 ### Price history
 
-Every time a subscription's price or currency is changed via `subtrack edit`, the previous values are recorded in the `price_history` table. View this history with `subtrack history <id>` or `subtrack history --all`.
+Every time a subscription's price or currency is changed via `npx @subtrack-org/subtrack edit`, the previous values are recorded in the `price_history` table. View this history with `npx @subtrack-org/subtrack history <id>` or `npx @subtrack-org/subtrack history --all`.
 
 ### Audit log
 
-All mutating operations (add, edit, delete, clone, archive, import, bulk operations, tag changes, config changes, usage changes) are recorded in the `audit_log` table. View the audit trail with `subtrack audit list` and prune old entries with `subtrack audit prune`.
+All mutating operations (add, edit, delete, clone, archive, import, bulk operations, tag changes, config changes, usage changes) are recorded in the `audit_log` table. View the audit trail with `npx @subtrack-org/subtrack audit list` and prune old entries with `npx @subtrack-org/subtrack audit prune`.
 
 ## Prices use major currency units
 
@@ -155,7 +155,7 @@ subtrack automatically encrypts the database file on disk using **AES-256-GCM**.
 - Auto-generated and stored at `~/.config/subtrack/.key` (on first run)
 - Derived from `SUBSC_CLI_DB_PASSPHRASE` environment variable via scrypt
 
-This means your subscription data is encrypted at rest. Backups can also be encrypted with `subtrack backup --encrypt`.
+This means your subscription data is encrypted at rest. Backups can also be encrypted with `npx @subtrack-org/subtrack backup --encrypt`.
 
 ### Passphrase key derivation
 
@@ -166,7 +166,7 @@ Passphrase installs store a random salt in `.key.salt` and a work-factor marker 
 
 Backups created with older work factors can still be restored: `restore` tries the current key, then older work factors with the current salt, then the pre-salt key.
 
-Run `subtrack maintenance rekey-kdf` to re-encrypt the database and encrypted config with the Balanced work factor. The marker is switched first, then both files are rewritten; a crash in between is safe because reads fall back to the old key. A safety backup is written before the marker changes, and the command is idempotent.
+Run `npx @subtrack-org/subtrack maintenance rekey-kdf` to re-encrypt the database and encrypted config with the Balanced work factor. The marker is switched first, then both files are rewritten; a crash in between is safe because reads fall back to the old key. A safety backup is written before the marker changes, and the command is idempotent.
 
 > ⚠️ **Back up `.key.salt` and `.key.kdf` together with `.key`.** The passphrase alone is not enough to reproduce the key on another machine.
 
@@ -188,15 +188,15 @@ Use the `backup` command to create a timestamped copy of your database:
 
 ```bash
 # Backup to the default directory (~/.config/subtrack/backups/)
-subtrack backup
+npx @subtrack-org/subtrack backup
 # Creates: ~/.config/subtrack/backups/subtrack_20260617_143000.db.gz
 
 # Backup to a custom directory
-subtrack backup ~/backups
+npx @subtrack-org/subtrack backup ~/backups
 # Creates: ~/backups/subtrack_20260617_143000.db.gz
 
 # Encrypted backup
-subtrack backup --encrypt
+npx @subtrack-org/subtrack backup --encrypt
 # Creates: ~/.config/subtrack/backups/subtrack_20260617_143000.db.enc
 ```
 
@@ -208,7 +208,7 @@ Use the `restore` command to restore from a backup. The backup file must be give
 
 ```bash
 # Restore from a specific file
-subtrack restore ~/backups/subtrack_20260617_143000.db.gz --force
+npx @subtrack-org/subtrack restore ~/backups/subtrack_20260617_143000.db.gz --force
 ```
 
 Before restoring, the current database is automatically backed up as a safety measure (timestamped with `_before_restore.db.enc` suffix, encrypted). You can also restore manually:
@@ -226,7 +226,7 @@ Make sure subtrack is not running when you restore, as changes are written to th
 Override the default `~/.config/subtrack` directory with the `SUBSC_CLI_DB_DIR` environment variable:
 
 ```bash
-SUBSC_CLI_DB_DIR=/path/to/custom/dir subtrack list
+SUBSC_CLI_DB_DIR=/path/to/custom/dir npx @subtrack-org/subtrack list
 ```
 
 See [Configuration](/configuration) for more details.

@@ -16,7 +16,7 @@ A CLI tool to manage your subscription services from the terminal.
 
 **subtrack** lets you add, list, filter, and delete subscriptions with an interactive CLI. Data is stored locally in SQLite.
 
-Read the full documentation at [nazozokc.github.io/subtrack](https://nazozokc.github.io/subtrack/), including the [installation guide](https://nazozokc.github.io/subtrack/installation), [command reference](https://nazozokc.github.io/subtrack/commands), and [configuration guide](https://nazozokc.github.io/subtrack/configuration).
+Read the full documentation at [nazozokc.github.io/subtrack](https://nazozokc.github.io/subtrack/), including the [quick start](https://nazozokc.github.io/subtrack/quick-start), [command reference](https://nazozokc.github.io/subtrack/commands), and [configuration guide](https://nazozokc.github.io/subtrack/configuration).
 
 > [!TIP]
 > This tool is a completely standalone CLI tool and is not affiliated with, bundled with, or part of any other software.
@@ -29,179 +29,171 @@ Read the full documentation at [nazozokc.github.io/subtrack](https://nazozokc.gi
 - **Delete** multiple subscriptions at once with a checkbox selector
 - **Filter by tags** — AND-based filtering with multiple tags
 - **Tag autocomplete hints** — shows existing tags during input
-- **Payment totals** — see how much you pay per month, year, or any cycle with `subtrack payment`
+- **Payment totals** — see how much you pay per month, year, or any cycle with `npx @subtrack-org/subtrack payment`
 - **Cycle-aware calculation** — automatically converts weekly, quarterly, yearly etc. to any period
 - **37 currencies** supported: AED, ARS, AUD, BRL, CAD, CHF, CLP, CNY, COP, CZK, DKK, EGP, EUR, GBP, HKD, HUF, IDR, ILS, INR, JPY, KRW, MXN, MYR, NGN, NOK, NZD, PHP, PLN, SAR, SEK, SGD, THB, TRY, TWD, USD, VND, ZAR
 - **6 billing cycles**: weekly, bi-weekly, monthly, quarterly, semi-annual, yearly
 - **Status tracking** — active, paused, cancelled with color-coded display
-- **Upcoming bills** — see what's due soon with `subtrack upcoming`
-- **Analytics** — detailed spending breakdown with `subtrack analytics`
-- **Configuration** — customize default currency, monthly budget via `subtrack config`
-- **Budget tracking** — compare spending against monthly/yearly/named budgets with `subtrack budget` (overrun detection for scripts via `--check`)
-- **Duplicate detection** — find and merge duplicate subscriptions with `subtrack dedupe`
-- **Guided cancellation** — cancel subscriptions with a checklist via `subtrack cancel`
+- **Upcoming bills** — see what's due soon with `npx @subtrack-org/subtrack upcoming`
+- **Analytics** — detailed spending breakdown with `npx @subtrack-org/subtrack analytics`
+- **Configuration** — customize default currency, monthly budget via `npx @subtrack-org/subtrack config`
+- **Budget tracking** — compare spending against monthly/yearly/named budgets with `npx @subtrack-org/subtrack budget` (overrun detection for scripts via `--check`)
+- **Duplicate detection** — find and merge duplicate subscriptions with `npx @subtrack-org/subtrack dedupe`
+- **Guided cancellation** — cancel subscriptions with a checklist via `npx @subtrack-org/subtrack cancel`
 - **Subscription lifecycle** — pause, resume, and renew subscriptions while preserving price history
-- **Renewal review** — review upcoming bills, contract expirations, and trials with `subtrack review`
-- **Reusable templates** — create subscriptions from saved templates with `subtrack template`
+- **Renewal review** — review upcoming bills, contract expirations, and trials with `npx @subtrack-org/subtrack review`
+- **Reusable templates** — create subscriptions from saved templates with `npx @subtrack-org/subtrack template`
 - **Contract & vendor tracking** — contract dates, vendor URLs, plan tiers, discounts, and auto-renewal flags
-- **Audit and integrity tools** — inspect changes with `subtrack changes` and validate data with `subtrack check`
-- **Yearly report** — spending overview, monthly chart, price changes, and budget comparison via `subtrack report`
+- **Audit and integrity tools** — inspect changes with `npx @subtrack-org/subtrack changes` and validate data with `npx @subtrack-org/subtrack check`
+- **Yearly report** — spending overview, monthly chart, price changes, and budget comparison via `npx @subtrack-org/subtrack report`
 - **Interactive menu** — run bare `subtrack` for a guided, non-flag interface
-- **MCP server** — expose 20 tools to AI assistants via `subtrack mcp`
+- **MCP server** — expose 20 tools to AI assistants via `npx @subtrack-org/subtrack mcp`
 - **Script friendly** — clean output when piped, `-j, --json` everywhere, exit codes for CI
 - **SQLite** storage — portable, zero-config, lives in `~/.config/subtrack/subtrack.db`
 - **Input validation** — name length, price bounds, tag limits
 
-## Installation
+## Quick start
+
+Run the CLI with `npx` — no installation required (Node.js 22.5+):
 
 ```bash
-# from npm
-npm install -g subtrack
-
-# or with pnpm
-pnpm add -g subtrack
-
-# or with bun
-bun add -g subtrack
-
-# or from source
-pnpm install
-pnpm build
-pnpm link --global
+npx @subtrack-org/subtrack --help
+npx @subtrack-org/subtrack add
+npx @subtrack-org/subtrack list
 ```
 
 ## Usage
 
-Run `subtrack --help` for the complete, version-specific command and option list. The examples below cover the most common workflows.
+Run `npx @subtrack-org/subtrack --help` for the complete, version-specific command and option list. The examples below cover the most common workflows and use `subtrack` as a shorthand for the npx command.
 
 ```bash
 # List all subscriptions (grouped by currency)
-subtrack list
+npx @subtrack-org/subtrack list
 
 # List with currency conversion
-subtrack list --currency JPY
+npx @subtrack-org/subtrack list --currency JPY
 
 # Add a subscription (interactive)
-subtrack add
+npx @subtrack-org/subtrack add
 
 # Add a subscription non-interactively
-subtrack add --name Spotify --price 980 --currency JPY --cycle monthly --tags music
+npx @subtrack-org/subtrack add --name Spotify --price 980 --currency JPY --cycle monthly --tags music
 
 # Delete subscriptions (interactive checkbox)
-subtrack delete
+npx @subtrack-org/subtrack delete
 
 # Filter subscriptions by tags (AND)
-subtrack tags music video
+npx @subtrack-org/subtrack tags music video
 
 # Edit a subscription (interactive)
-subtrack edit
+npx @subtrack-org/subtrack edit
 
 # Edit a subscription by ID
-subtrack edit 1 --name "New Name" --price 1200
+npx @subtrack-org/subtrack edit 1 --name "New Name" --price 1200
 
 # Show monthly payment total
-subtrack payment
+npx @subtrack-org/subtrack payment
 
 # Show yearly payment total (converts all cycles automatically)
-subtrack payment yearly
+npx @subtrack-org/subtrack payment yearly
 
 # Show monthly payment in a specific currency
-subtrack payment monthly --currency JPY
+npx @subtrack-org/subtrack payment monthly --currency JPY
 
 # Export all subscriptions as JSON
-subtrack export json
+npx @subtrack-org/subtrack export json
 
 # Import subscriptions from CSV
-subtrack import subscriptions.csv
+npx @subtrack-org/subtrack import subscriptions.csv
 
 # Show subscription summary
-subtrack summary
+npx @subtrack-org/subtrack summary
 
 # Backup database
-subtrack backup
+npx @subtrack-org/subtrack backup
 
 # Restore from backup
-subtrack restore
+npx @subtrack-org/subtrack restore
 
 # Show upcoming bills (next 7 days)
-subtrack upcoming
+npx @subtrack-org/subtrack upcoming
 
 # Show subscription analytics
-subtrack analytics
+npx @subtrack-org/subtrack analytics
 
 # View or change configuration
-subtrack config list
-subtrack config set defaultCurrency JPY
+npx @subtrack-org/subtrack config list
+npx @subtrack-org/subtrack config set defaultCurrency JPY
 
 # Track LLM API usage (note: kebab-case flags)
-subtrack usage add --provider openai --model gpt-4o --input-tokens 1000 --output-tokens 500
+npx @subtrack-org/subtrack usage add --provider openai --model gpt-4o --input-tokens 1000 --output-tokens 500
 
 # Review upcoming bills, contracts, and trials
-subtrack review
+npx @subtrack-org/subtrack review
 
 # Pause, resume, or renew a subscription
-subtrack pause 1 --force
-subtrack resume 1 --force
-subtrack renew 1 --price 1200
+npx @subtrack-org/subtrack pause 1 --force
+npx @subtrack-org/subtrack resume 1 --force
+npx @subtrack-org/subtrack renew 1 --price 1200
 
 # Show annual spending and audit changes
-subtrack yearly --year 2026
-subtrack changes --from 2026-01-01
+npx @subtrack-org/subtrack yearly --year 2026
+npx @subtrack-org/subtrack changes --from 2026-01-01
 
 # Check data integrity
-subtrack check --strict
+npx @subtrack-org/subtrack check --strict
 
 # Create and use a reusable template
-subtrack template add spotify --price 980 --currency JPY --cycle monthly
-subtrack template use spotify
+npx @subtrack-org/subtrack template add spotify --price 980 --currency JPY --cycle monthly
+npx @subtrack-org/subtrack template use spotify
 ```
 
 ## npx usage
 ```bash
 # List all subscriptions (grouped by currency)
-npx subtrack list
+npx @subtrack-org/subtrack list
 
 # List with currency conversion
-npx subtrack list --currency JPY
+npx @subtrack-org/subtrack list --currency JPY
 
 # Add a subscription (interactive)
-npx subtrack add
+npx @subtrack-org/subtrack add
 
 # Add a subscription non-interactively
-npx subtrack add --name Spotify --price 980 --currency JPY --cycle monthly --tags music
+npx @subtrack-org/subtrack add --name Spotify --price 980 --currency JPY --cycle monthly --tags music
 
 # Delete subscriptions (interactive checkbox)
-npx subtrack delete
+npx @subtrack-org/subtrack delete
 
 # Filter subscriptions by tags (AND)
-npx subtrack tags music video
+npx @subtrack-org/subtrack tags music video
 
 # Edit a subscription
-npx subtrack edit 1 --name "New Name"
+npx @subtrack-org/subtrack edit 1 --name "New Name"
 
 # Show monthly payment total
-npx subtrack payment
+npx @subtrack-org/subtrack payment
 
 # Show yearly payment total
-npx subtrack payment yearly
+npx @subtrack-org/subtrack payment yearly
 
 # Export subscriptions as JSON
-npx subtrack export json
+npx @subtrack-org/subtrack export json
 
 # Import subscriptions from CSV
-npx subtrack import subscriptions.csv
+npx @subtrack-org/subtrack import subscriptions.csv
 
 # Show summary statistics
-npx subtrack summary
+npx @subtrack-org/subtrack summary
 
 # Backup database
-npx subtrack backup
+npx @subtrack-org/subtrack backup
 
 # Restore from backup
-npx subtrack restore
+npx @subtrack-org/subtrack restore
 
 # Track LLM API usage
-npx subtrack usage add --provider openai --model gpt-4o
+npx @subtrack-org/subtrack usage add --provider openai --model gpt-4o
 ```
 
 ### Command index
@@ -281,9 +273,9 @@ to delete. Confirmation is required before deletion.
 Subscription IDs can also be passed directly for non-interactive deletion.
 
 ```bash
-subtrack delete
-subtrack delete 3
-subtrack delete 2 5 7
+npx @subtrack-org/subtrack delete
+npx @subtrack-org/subtrack delete 3
+npx @subtrack-org/subtrack delete 2 5 7
 ```
 
 #### `edit [id]`
@@ -315,10 +307,10 @@ specified fields are updated (non-interactive).
 
 ```bash
 # Interactive: pick subscription, then pick fields to edit
-subtrack edit
+npx @subtrack-org/subtrack edit
 
 # Non-interactive: update name and price by ID
-subtrack edit 1 --name "Netflix" --price 1490
+npx @subtrack-org/subtrack edit 1 --name "Netflix" --price 1490
 ```
 
 #### `payment [period]`
@@ -339,13 +331,13 @@ target currency. Without it, totals are grouped by currency.
 
 ```bash
 # Monthly total (default)
-subtrack payment
+npx @subtrack-org/subtrack payment
 
 # Yearly total
-subtrack payment yearly
+npx @subtrack-org/subtrack payment yearly
 
 # Weekly total in JPY
-subtrack payment weekly --currency JPY
+npx @subtrack-org/subtrack payment weekly --currency JPY
 ```
 
 When exchange rates cannot be fetched (e.g. offline), the command falls back to
@@ -357,7 +349,7 @@ Filters and displays subscriptions that have **all** specified tags (AND logic).
 
 ```bash
 # Subscriptions tagged with both "music" and "video"
-subtrack tags music video
+npx @subtrack-org/subtrack tags music video
 ```
 
 #### `tag list|rename|delete|prune|merge`
@@ -374,19 +366,19 @@ Manages tags stored in the database.
 
 ```bash
 # List all tags
-subtrack tag list
+npx @subtrack-org/subtrack tag list
 
 # Rename a tag
-subtrack tag rename old-name new-name
+npx @subtrack-org/subtrack tag rename old-name new-name
 
 # Delete a tag
-subtrack tag delete unused-tag
+npx @subtrack-org/subtrack tag delete unused-tag
 
 # Prune orphaned tags
-subtrack tag prune
+npx @subtrack-org/subtrack tag prune
 
 # Merge one tag into another
-subtrack tag merge old-name new-name
+npx @subtrack-org/subtrack tag merge old-name new-name
 ```
 
 #### `export <format>`
@@ -404,20 +396,20 @@ Supported formats: `csv`, `json`, `md`, `excel`, `ics`.
 
 ```bash
 # Export as CSV
-subtrack export csv
+npx @subtrack-org/subtrack export csv
 
 # Export as JSON with currency conversion
-subtrack export json --currency JPY
+npx @subtrack-org/subtrack export json --currency JPY
 
 # Export as Markdown filtered by tag
-subtrack export md --tags video
+npx @subtrack-org/subtrack export md --tags video
 
 # Export as Excel / iCalendar
-subtrack export excel
-subtrack export ics
+npx @subtrack-org/subtrack export excel
+npx @subtrack-org/subtrack export ics
 
 # Export to file
-subtrack export csv --output subscriptions.csv
+npx @subtrack-org/subtrack export csv --output subscriptions.csv
 ```
 
 #### `import <file>`
@@ -432,10 +424,10 @@ Imports subscriptions from a CSV file. The CSV must have the header:
 
 ```bash
 # Import from CSV
-subtrack import subscriptions.csv
+npx @subtrack-org/subtrack import subscriptions.csv
 
 # Dry-run (validate only)
-subtrack import subscriptions.csv --dry-run
+npx @subtrack-org/subtrack import subscriptions.csv --dry-run
 ```
 
 Tags in the CSV are separated by semicolons (`;`) within the tags column.
@@ -446,7 +438,7 @@ Shows summary statistics: total count, most expensive subscription, monthly
 total by currency, and monthly total by tag.
 
 ```bash
-subtrack summary
+npx @subtrack-org/subtrack summary
 ```
 
 #### `backup [destination]`
@@ -462,13 +454,13 @@ Destination defaults to `~/.config/subtrack/backups/`.
 
 ```bash
 # Backup to default directory
-subtrack backup
+npx @subtrack-org/subtrack backup
 
 # Backup to a specific directory
-subtrack backup /path/to/backups
+npx @subtrack-org/subtrack backup /path/to/backups
 
 # Create an encrypted backup
-subtrack backup --encrypt
+npx @subtrack-org/subtrack backup --encrypt
 ```
 
 #### `restore [file]`
@@ -483,13 +475,13 @@ backed up before restoration.
 
 ```bash
 # Restore from a specific backup file
-subtrack restore /path/to/backup.db.gz
+npx @subtrack-org/subtrack restore /path/to/backup.db.gz
 
 # Interactive restore (choose from available backups)
-subtrack restore
+npx @subtrack-org/subtrack restore
 
 # Force restore (skip confirmation)
-subtrack restore backup.db.gz --force
+npx @subtrack-org/subtrack restore backup.db.gz --force
 ```
 
 #### `upcoming [days]`
@@ -504,10 +496,10 @@ Filters out cancelled subscriptions.
 
 ```bash
 # Show bills due in the next 7 days (default)
-subtrack upcoming
+npx @subtrack-org/subtrack upcoming
 
 # Show bills due in the next 30 days
-subtrack upcoming 30
+npx @subtrack-org/subtrack upcoming 30
 ```
 
 #### `analytics`
@@ -522,8 +514,8 @@ currency, budget comparison (if configured), and monthly spending by tag.
 | `-j, --json` | Output as JSON |
 
 ```bash
-subtrack analytics
-subtrack analytics --period yearly --currency JPY
+npx @subtrack-org/subtrack analytics
+npx @subtrack-org/subtrack analytics --period yearly --currency JPY
 ```
 
 #### `config list|get|set|reset`
@@ -546,25 +538,24 @@ for the full table.
 
 ```bash
 # List all config
-subtrack config list
+npx @subtrack-org/subtrack config list
 
 # Get a specific value
-subtrack config get defaultCurrency
+npx @subtrack-org/subtrack config get defaultCurrency
 
 # Set default currency to JPY
-subtrack config set defaultCurrency JPY
+npx @subtrack-org/subtrack config set defaultCurrency JPY
 
 # Set monthly budget (in major currency units: dollars for USD, yen for JPY, etc.)
-subtrack config set monthlyBudget 50000
+npx @subtrack-org/subtrack config set monthlyBudget 50000
 
 # Reset to defaults
-subtrack config reset
+npx @subtrack-org/subtrack config reset
 ```
 
 #### `usage add|list|edit|delete|import|refresh|total`
 
-Tracks LLM API usage costs. Automatically calculates costs using LiteLLM
-pricing data.
+Tracks LLM API usage costs. Costs are supplied with `--cost` (USD); no pricing data is fetched automatically.
 
 > **Note:** `usage` subcommands use kebab-case flags — `--input-tokens` /
 > `--output-tokens`, not `--inputTokens`.
@@ -576,42 +567,42 @@ pricing data.
 | `edit`     | Update fields of an existing entry                                       |
 | `delete`   | Delete usage entries (interactive or by ID)                              |
 | `import`   | Import LLM API usage from JSONL/JSON response log files                  |
-| `refresh`  | Auto-scan known sources (OpenCode DB, Claude Code, etc.) and import data |
+| `refresh`  | Check known local sources (no entries imported in the current implementation) |
 | `total`    | Show aggregated costs for a period                                       |
 
 ```bash
-# Add a usage entry (auto-calculated cost)
-subtrack usage add --provider openai --model gpt-4o --input-tokens 1000 --output-tokens 500
+# Add a usage entry (--cost is required outside interactive mode)
+npx @subtrack-org/subtrack usage add --provider openai --model gpt-4o --input-tokens 1000 --output-tokens 500 --cost 0.15
 
-# Add with manual cost override
-subtrack usage add --provider openai --model custom-model --input-tokens 1000 --output-tokens 500 --cost 0.50
+# Add with a different model and cost
+npx @subtrack-org/subtrack usage add --provider openai --model custom-model --input-tokens 1000 --output-tokens 500 --cost 0.50
 
 # List recent usage
-subtrack usage list
+npx @subtrack-org/subtrack usage list
 
 # List usage filtered by provider and date range
-subtrack usage list --provider anthropic --from 2026-01-01 --to 2026-06-22
+npx @subtrack-org/subtrack usage list --provider anthropic --from 2026-01-01 --to 2026-06-22
 
 # Update an entry
-subtrack usage edit 42 --cost 0.75
+npx @subtrack-org/subtrack usage edit 42 --cost 0.75
 
 # Delete a specific usage entry
-subtrack usage delete 42
+npx @subtrack-org/subtrack usage delete 42
 
 # Interactive delete
-subtrack usage delete
+npx @subtrack-org/subtrack usage delete
 
 # Refresh — auto-scan known sources and import usage data for current month
-subtrack usage refresh
+npx @subtrack-org/subtrack usage refresh
 
 # Refresh scanning a specific date range
-subtrack usage refresh --from 2026-01-01 --to 2026-06-22
+npx @subtrack-org/subtrack usage refresh --from 2026-01-01 --to 2026-06-22
 
 # Import usage from JSONL log file
-subtrack usage import usage_log.jsonl
+npx @subtrack-org/subtrack usage import usage_log.jsonl
 
 # Aggregated totals
-subtrack usage total --period yearly
+npx @subtrack-org/subtrack usage total --period yearly
 ```
 
 #### `budget`
@@ -628,14 +619,14 @@ yearly, and multiple named budgets.
 | `-j, --json` | Output as JSON |
 
 ```bash
-subtrack config set monthlyBudget 5000
-subtrack budget --check
+npx @subtrack-org/subtrack config set monthlyBudget 5000
+npx @subtrack-org/subtrack budget --check
 
-subtrack config set yearlyBudget 60000
-subtrack budget --period yearly
+npx @subtrack-org/subtrack config set yearlyBudget 60000
+npx @subtrack-org/subtrack budget --period yearly
 
-subtrack config set budgets '[{"name":"streaming","amount":3000,"currency":"JPY","categories":["video"]}]'
-subtrack budget --name streaming
+npx @subtrack-org/subtrack config set budgets '[{"name":"streaming","amount":3000,"currency":"JPY","categories":["video"]}]'
+npx @subtrack-org/subtrack budget --name streaming
 ```
 
 #### `dedupe`
@@ -649,8 +640,8 @@ Detects duplicate subscriptions by name similarity. Merges duplicates with
 | `-j, --json` | Output as JSON |
 
 ```bash
-subtrack dedupe
-subtrack dedupe merge 4 5
+npx @subtrack-org/subtrack dedupe
+npx @subtrack-org/subtrack dedupe merge 4 5
 ```
 
 #### `cancel <id>`
@@ -664,8 +655,8 @@ confirmation). Marks it `cancelled` and sets `contractEnd` when unset.
 | `-j, --json` | Output subscription info as JSON (no changes) |
 
 ```bash
-subtrack cancel 3
-subtrack cancel 3 --force
+npx @subtrack-org/subtrack cancel 3
+npx @subtrack-org/subtrack cancel 3 --force
 ```
 
 #### `report`
@@ -680,8 +671,8 @@ added/cancelled this year, price changes, and budget comparison.
 | `-j, --json` | Output as JSON |
 
 ```bash
-subtrack report
-subtrack report --year 2025 --currency USD
+npx @subtrack-org/subtrack report
+npx @subtrack-org/subtrack report --year 2025 --currency USD
 ```
 
 ### Non-interactive mode
@@ -689,7 +680,7 @@ subtrack report --year 2025 --currency USD
 All flags on `add` can be combined for fully automated usage:
 
 ```bash
-subtrack add --name "Netflix" --price 1490 --currency JPY --cycle monthly --tags "video,entertainment"
+npx @subtrack-org/subtrack add --name "Netflix" --price 1490 --currency JPY --cycle monthly --tags "video,entertainment"
 ```
 
 When all required flags are provided, the confirmation prompt is skipped.
@@ -707,7 +698,7 @@ The database directory can be overridden with the `SUBSC_CLI_DB_DIR` environment
 variable:
 
 ```bash
-SUBSC_CLI_DB_DIR=/path/to/custom/dir subtrack list
+SUBSC_CLI_DB_DIR=/path/to/custom/dir npx @subtrack-org/subtrack list
 ```
 
 The database is an encrypted SQLite file. It stores subscriptions, tags,

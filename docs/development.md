@@ -43,7 +43,7 @@ This provides `node`, `pnpm`, `typescript`, `typos`, `rustc`, `cargo`, `rustfmt`
 | Category | Choice |
 |----------|--------|
 | Language | Rust 2024 edition, workspace pinned to 1.98.0 (`rust-toolchain.toml`) |
-| CLI framework | Self-contained (`src/cli.rs`, `src/parser/`, `src/router.rs`, `src/help.rs`) |
+| CLI framework | Self-contained Rust crates (`crates/commands`, `crates/core/src/parser`) |
 | Database | SQLite via `rusqlite` (bundled, no system libsqlite) |
 | Dates | `chrono` |
 | Encryption | AES-256-GCM (`aes-gcm`) + `scrypt` key derivation |
@@ -94,7 +94,7 @@ At 1000 subscriptions (Legacy fixture skipped), `.key` `list --json` is 15–19 
 - Linux binaries are built as static musl targets (`x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`) — they run on any glibc or musl distro, including Alpine.
 - macOS and Windows x64 binaries are cross-compiled from arm64 runners using rustup target installation.
 - The release profile is tuned for size/speed: `lto = "fat"`, `codegen-units = 1`, `panic = "abort"`, `strip = "symbols"`.
-- The `subtrack` npm package is a launcher (`packages/subtrack/src/launcher.mjs`) that resolves and spawns the binary from the matching optional dependency (`@subtrack/subtrack-<platform>`); `SUBTRACK_BINARY` overrides the resolved binary path (useful for local dev builds).
+- The `subtrack` npm package is a launcher (`packages/subtrack/src/launcher.mjs`) that resolves and spawns the binary from the matching optional dependency (`@subtrack-org/subtrack-<platform>`); `SUBTRACK_BINARY` overrides the resolved binary path (useful for local dev builds).
 - Platform packages declare `os`/`cpu` and carry the prebuilt binary as `bin/subtrack`; their `prepack` runs `scripts/verify-native-package.mjs`.
 
 ## Contributing
@@ -106,7 +106,7 @@ See [CONTRIBUTING.md](https://github.com/nazozokc/subtrack/blob/main/CONTRIBUTIN
 ```bash
 cargo fmt --manifest-path rust/Cargo.toml
 cargo clippy --manifest-path rust/Cargo.toml
-cargo test --test golden --manifest-path rust/Cargo.toml
+cargo test --manifest-path rust/Cargo.toml
 pnpm build
 ```
 

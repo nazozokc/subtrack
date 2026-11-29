@@ -19,10 +19,10 @@ subtrack follows a **zero-configuration** philosophy. It works out of the box wi
 ```bash
 # Use a custom directory for the database
 export SUBSC_CLI_DB_DIR=~/project/subtrack-data
-subtrack list
+npx @subtrack-org/subtrack list
 
 # Or set it per-command
-SUBSC_CLI_DB_DIR=/tmp/test-db subtrack add \
+SUBSC_CLI_DB_DIR=/tmp/test-db npx @subtrack-org/subtrack add \
   --name Spotify \
   --price 980 \
   --currency JPY \
@@ -30,7 +30,7 @@ SUBSC_CLI_DB_DIR=/tmp/test-db subtrack add \
 
 # Use a passphrase instead of a key file
 export SUBSC_CLI_DB_PASSPHRASE="my-secure-passphrase"
-subtrack list
+npx @subtrack-org/subtrack list
 ```
 
 ::: tip Separate profiles
@@ -51,26 +51,26 @@ subtrack automatically encrypts the SQLite database file on disk using **AES-256
 
 Alternatively, you can set `SUBSC_CLI_DB_PASSPHRASE` to derive the encryption key from a passphrase (using scrypt key derivation). This is useful for CI environments or when you want to avoid storing a key file. New installs use the balanced `N=2^14` work factor (marker `3`); existing installs keep their current factor so their data and backups stay readable. The derived key is computed once per command.
 
-Passphrase installs still using `N=2^15` (marker `2`) or the legacy `N=2^17` can migrate with `subtrack maintenance rekey-kdf` (or accept the prompt on the first interactive `add`). It creates a safety backup first; older backups remain restorable.
+Passphrase installs still using `N=2^15` (marker `2`) or the legacy `N=2^17` can migrate with `npx @subtrack-org/subtrack maintenance rekey-kdf` (or accept the prompt on the first interactive `add`). It creates a safety backup first; older backups remain restorable.
 
-Backups can also be encrypted with `subtrack backup --encrypt`.
+Backups can also be encrypted with `npx @subtrack-org/subtrack backup --encrypt`.
 
-## Configuration management (`subtrack config`)
+## Configuration management (`npx @subtrack-org/subtrack config`)
 
 subtrack provides a `config` command to manage runtime settings stored in `~/.config/subtrack/config.json`:
 
 ```bash
 # List all config values
-subtrack config list
+npx @subtrack-org/subtrack config list
 
 # Get a specific value
-subtrack config get defaultCurrency
+npx @subtrack-org/subtrack config get defaultCurrency
 
 # Set a value
-subtrack config set monthlyBudget 500
+npx @subtrack-org/subtrack config set monthlyBudget 500
 
 # Reset all config to defaults
-subtrack config reset
+npx @subtrack-org/subtrack config reset
 ```
 
 See the [Commands reference](/commands#config) for full details.
@@ -82,7 +82,7 @@ See the [Commands reference](/commands#config) for full details.
 | `defaultCurrency` | Default currency for display and analytics | `USD` |
 | `monthlyBudget` | Monthly spending budget in USD (0 = disabled) | `0` |
 | `theme` | Display theme preset (`default`, `light`, `high-contrast`, `none`) | `default` |
-| `notifyDays` | Default look-ahead days for `subtrack notify` | `7` |
+| `notifyDays` | Default look-ahead days for `npx @subtrack-org/subtrack notify` | `7` |
 | `notifyChannels` | Notification channels (comma-separated: `os`, `slack`, `webhook`) | `os` |
 | `slackWebhook` | Slack webhook URL for Slack notifications | — |
 | `webhookUrl` | Generic webhook URL for notifications | — |
@@ -98,14 +98,14 @@ See the [Commands reference](/commands#config) for full details.
 | `tableZebra` | Enable/disable zebra striping (`on`/`off`) | `on` |
 | `tableMinWidth` | Minimum table width in columns (20–200) | `40` |
 | `dateFormat` | Date display format (`iso` or `short`) | `iso` |
-| `listShowNotes` | Show notes column in `subtrack list` by default (`on`/`off`) | `off` |
-| `listShowMethod` | Show payment method column in `subtrack list` by default (`on`/`off`) | `off` |
+| `listShowNotes` | Show notes column in `npx @subtrack-org/subtrack list` by default (`on`/`off`) | `off` |
+| `listShowMethod` | Show payment method column in `npx @subtrack-org/subtrack list` by default (`on`/`off`) | `off` |
 
 Set values with:
 
 ```bash
-subtrack config set notifyDays 3
-subtrack config set defaultCurrency JPY
+npx @subtrack-org/subtrack config set notifyDays 3
+npx @subtrack-org/subtrack config set defaultCurrency JPY
 ```
 
 The `config set` command validates input (e.g., currency codes must be ISO 4217, budget must be non-negative).
@@ -125,14 +125,14 @@ Individual color keys (`tableBorderColor`, `tableHeaderColor`, `tableZebraColor`
 
 ```bash
 # Switch to the light theme
-subtrack config set theme light
+npx @subtrack-org/subtrack config set theme light
 
 # Or fine-tune a preset
-subtrack config set theme high-contrast
-subtrack config set accentColor yellow
+npx @subtrack-org/subtrack config set theme high-contrast
+npx @subtrack-org/subtrack config set accentColor yellow
 
 # Disable zebra striping
-subtrack config set tableZebra off
+npx @subtrack-org/subtrack config set tableZebra off
 ```
 
 ## No config file
@@ -143,7 +143,7 @@ subtrack does not use configuration files (`.subtrackrc`, `subtrack.json`, etc.)
 
 ### Supported currencies (37)
 
-The curated list contains 37 currencies with exchange rates embedded in the binary — view it with `subtrack currency`. The `--currency` flag accepts any valid ISO 4217 3-letter code; codes without an embedded rate are left unconverted.
+The curated list contains 37 currencies with exchange rates embedded in the binary — view it with `npx @subtrack-org/subtrack currency`. The `--currency` flag accepts any valid ISO 4217 3-letter code; codes without an embedded rate are left unconverted.
 
 ```
 AED  ARS  AUD  BRL  CAD  CHF  CLP  CNY  COP  CZK
@@ -155,7 +155,7 @@ SGD  THB  TRY  TWD  USD  VND  ZAR
 View the full list with descriptions using:
 
 ```bash
-subtrack currency
+npx @subtrack-org/subtrack currency
 ```
 
 ### Supported billing cycles

@@ -10,7 +10,7 @@ subtrack implements an MCP (Model Context Protocol) server that allows AI assist
 ## Starting the server
 
 ```bash
-subtrack mcp
+npx @subtrack-org/subtrack mcp
 ```
 
 The server runs on stdio. It prints newline-delimited JSON-RPC 2.0 messages over stdout and reads NDJSON (or `Content-Length`-framed) messages from stdin. This is the standard transport used by all MCP hosts.
@@ -25,8 +25,8 @@ Add to your `claude_desktop_config.json`:
 {
   "mcpServers": {
     "subtrack": {
-      "command": "subtrack",
-      "args": ["mcp"]
+      "command": "npx",
+      "args": ["-y", "@subtrack-org/subtrack", "mcp"]
     }
   }
 }
@@ -39,7 +39,7 @@ In Cursor settings, add an MCP server:
 ```
 Name: subtrack
 Type: command
-Command: subtrack mcp
+Command: npx -y @subtrack-org/subtrack mcp
 ```
 
 ### Windsurf
