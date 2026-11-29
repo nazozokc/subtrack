@@ -52,10 +52,10 @@ export default defineConfig({
     nav: [
       {
         text: "Guide",
-        activeMatch: "^/(installation|guides)",
+        activeMatch: "^/(quick-start|guides)",
         items: [
           { text: "Overview", link: "/" },
-          { text: "Installation", link: "/installation" },
+          { text: "Quick start", link: "/quick-start" },
           { text: "Usage guides", link: "/guides" },
         ],
       },
@@ -88,7 +88,7 @@ export default defineConfig({
         text: "Get started",
         items: [
           { text: "Overview", link: "/" },
-          { text: "Installation", link: "/installation" },
+          { text: "Quick start", link: "/quick-start" },
         ],
       },
       {
