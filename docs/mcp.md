@@ -48,7 +48,7 @@ In Windsurf settings, add an MCP server pointing to the same command.
 
 ## Available tools
 
-The MCP server exposes 20 tools covering subscription management, analytics, tagging, and LLM API usage tracking.
+The MCP server exposes 25 tools covering subscription management, analytics, tagging, daily expenses, audit history, and LLM API usage tracking.
 
 ### Subscription CRUD
 
@@ -86,6 +86,21 @@ The MCP server exposes 20 tools covering subscription management, analytics, tag
 |------|-------------|
 | `get_usage_total` | Aggregated usage: cost, tokens, provider/model breakdown |
 | `list_usage` | List usage entries with provider/date filters |
+
+### Daily Expenses
+
+| Tool | Description |
+|------|-------------|
+| `list_expenses` | List expense days with line items and per-currency totals |
+| `get_expense_totals` | Expense totals by currency and category, method, or day |
+| `add_expense` | Add line items to a day's expense record |
+| `delete_expense` | Delete an expense day or one line item (requires confirmation) |
+
+### Audit History
+
+| Tool | Description |
+|------|-------------|
+| `get_audit_logs` | Recent audit log entries with action/target/date filters |
 
 ### Data Management
 
@@ -184,9 +199,42 @@ Each tool accepts a JSON object with the following parameters:
 - `to` (string, optional): End date `YYYY-MM-DD`
 - `limit` (number, optional): Max entries (default: 100)
 
+**`list_expenses`**
+- `date` (string, optional): Single day `YYYY-MM-DD` (overrides `from`/`to`)
+- `from` / `to` (string, optional): Inclusive date range `YYYY-MM-DD` (default: current month)
+- `all` (boolean, optional): Ignore the date window and list every day
+
+**`get_expense_totals`**
+- `from` / `to` (string, optional): Inclusive date range `YYYY-MM-DD` (default: current month)
+- `group` (string, optional): `category` (default), `method`, or `day`
+- `currency` (string, optional): Convert all totals to this currency using live FX rates
+
+**`add_expense`**
+- `date` (string, optional): `YYYY-MM-DD` (default: today)
+- `items` (array, required): 1–20 objects with:
+  - `amount` (number, required): Greater than 0 and at most 99,999,999
+  - `currency` (string, required): Supported ISO 4217 code (case-insensitive)
+  - `category` (string, optional): 1–50 characters (default: `other`)
+  - `method` (string, optional): `cash`, `card`, `bank`, or `other` (default: `other`)
+  - `note` (string, optional): Up to 500 characters
+
+**`delete_expense`**
+- `selector` (string, required): Day ID or date `YYYY-MM-DD`
+- `itemId` (number, optional): Delete only this line item instead of the whole day
+- `confirm` (boolean, required): Must be `true`
+
+**`get_audit_logs`**
+- `action` (string, optional): Filter by action
+- `targetId` (number, optional): Filter by target ID
+- `from` / `to` (string, optional): Inclusive date range `YYYY-MM-DD`
+- `limit` (number, optional): Max entries (default: 50)
+- `offset` (number, optional): Skip the first N entries
+
 ## Validation
 
 `add_subscription` and `edit_subscription` validate `currency` (supported ISO 4217 codes), `cycle` (`weekly`, `bi-weekly`, `monthly`, `quarterly`, `semi-annual`, `yearly`, or `Nd` for a custom day count, 1–365), and `status` (`active`, `paused`, `cancelled`, `archived`). Invalid values are rejected with an error. `bulk_operations` validates the target status the same way and reports per-entry errors instead of silently skipping them.
+
+`add_expense` validates each line item (amount, currency, category, method, note) and rejects dates that are not `YYYY-MM-DD`. `delete_expense` requires `confirm: true`; without it, no data is removed. Expense writes use a single transaction and persist the encrypted database on success.
 
 ## Example usage
 
@@ -199,5 +247,11 @@ Ask your AI assistant:
 > "What subscriptions are due in the next 7 days?"
 
 > "Find subscriptions with the tag 'music'."
+
+> "Log lunch for ¥1,200 and a train ticket for ¥300 today."
+
+> "How much did I spend on food this month?"
+
+> "What changed in my subscriptions last week?"
 
 The assistant will use the MCP tools to read and modify your subtrack database.
