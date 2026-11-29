@@ -263,6 +263,100 @@ const TOOLS: &[ToolDef] = &[
         ],
         required: &[],
     },
+    ToolDef {
+        name: "list_expenses",
+        description: "List daily expenses with line items and per-currency totals",
+        props: &[
+            (
+                "date",
+                "string",
+                "Single day YYYY-MM-DD (overrides from/to)",
+            ),
+            (
+                "from",
+                "string",
+                "Start date YYYY-MM-DD (default: current month)",
+            ),
+            (
+                "to",
+                "string",
+                "End date YYYY-MM-DD (default: current month)",
+            ),
+            (
+                "all",
+                "boolean",
+                "Ignore the date window and list every day",
+            ),
+        ],
+        required: &[],
+    },
+    ToolDef {
+        name: "get_expense_totals",
+        description: "Aggregate daily expenses by currency and by category, method, or day",
+        props: &[
+            (
+                "from",
+                "string",
+                "Start date YYYY-MM-DD (default: current month)",
+            ),
+            (
+                "to",
+                "string",
+                "End date YYYY-MM-DD (default: current month)",
+            ),
+            (
+                "group",
+                "string",
+                "Group items by: category (default), method, or day",
+            ),
+            (
+                "currency",
+                "string",
+                "Convert all totals to this currency via FX",
+            ),
+        ],
+        required: &[],
+    },
+    ToolDef {
+        name: "add_expense",
+        description: "Add one or more line items to a day's expense record",
+        props: &[
+            ("date", "string", "Date YYYY-MM-DD (default: today)"),
+            (
+                "items",
+                "array",
+                "Line items: [{amount, currency, category, method, note}]",
+            ),
+        ],
+        required: &["items"],
+    },
+    ToolDef {
+        name: "delete_expense",
+        description: "Delete an expense day or one item, by day ID or date",
+        props: &[
+            ("selector", "string", "Day ID or date YYYY-MM-DD"),
+            (
+                "itemId",
+                "number",
+                "Optional line item ID to delete only that item",
+            ),
+            ("confirm", "boolean", "Must be true to delete"),
+        ],
+        required: &["selector", "confirm"],
+    },
+    ToolDef {
+        name: "get_audit_logs",
+        description: "Get recent audit log entries with optional filters",
+        props: &[
+            ("action", "string", "Filter by action"),
+            ("targetId", "number", "Filter by target ID"),
+            ("from", "string", "Start date YYYY-MM-DD"),
+            ("to", "string", "End date YYYY-MM-DD"),
+            ("limit", "number", "Max entries to return (default: 50)"),
+            ("offset", "number", "Skip the first N entries (for paging)"),
+        ],
+        required: &[],
+    },
 ];
 
 pub(super) fn tools_json() -> String {
@@ -298,4 +392,46 @@ pub(super) fn tools_json() -> String {
     }
     out.push(']');
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_tool_has_a_valid_object_schema() {
+        let parsed: serde_json::Value = serde_json::from_str(&tools_json()).unwrap();
+        let tools = parsed.as_array().unwrap();
+        assert_eq!(tools.len(), 25);
+        let mut names = std::collections::HashSet::new();
+        for tool in tools {
+            let name = tool["name"].as_str().unwrap();
+            assert!(names.insert(name), "duplicate tool: {}", name);
+            assert!(tool["description"].as_str().unwrap().len() > 10);
+            assert_eq!(tool["inputSchema"]["type"], "object");
+            assert!(tool["inputSchema"]["properties"].is_object());
+            for required in tool["inputSchema"]["required"]
+                .as_array()
+                .map(|v| v.as_slice())
+                .unwrap_or(&[])
+            {
+                let required = required.as_str().unwrap();
+                assert!(
+                    tool["inputSchema"]["properties"].get(required).is_some(),
+                    "{} requires unknown property {}",
+                    name,
+                    required
+                );
+            }
+        }
+        for added in [
+            "list_expenses",
+            "get_expense_totals",
+            "add_expense",
+            "delete_expense",
+            "get_audit_logs",
+        ] {
+            assert!(names.contains(added), "missing tool: {}", added);
+        }
+    }
 }

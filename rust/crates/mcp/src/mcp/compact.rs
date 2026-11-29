@@ -95,3 +95,65 @@ pub(super) fn llm_usage_compact(u: &db::LlmUsage) -> String {
         opt_str(&u.description),
     )
 }
+
+pub(super) fn expense_item_compact(item: &db::ExpenseItem) -> String {
+    format!(
+        "{{\"id\":{},\"amount\":{},\"currency\":{},\"category\":{},\"method\":{},\"note\":{}}}",
+        item.id,
+        number(item.amount),
+        js_str(&item.currency),
+        js_str(&item.category),
+        js_str(&item.method),
+        opt_str(&item.note),
+    )
+}
+
+/// Totals per currency, sorted by code for deterministic responses.
+pub(super) fn expense_totals(day: &db::Expense) -> Vec<(String, f64)> {
+    let mut totals: Vec<(String, f64)> = Vec::new();
+    for item in &day.items {
+        match totals.iter_mut().find(|(c, _)| *c == item.currency) {
+            Some((_, total)) => *total += item.amount,
+            None => totals.push((item.currency.clone(), item.amount)),
+        }
+    }
+    totals.sort_by(|a, b| a.0.cmp(&b.0));
+    totals
+}
+
+pub(super) fn expense_totals_compact(totals: &[(String, f64)]) -> String {
+    let items: Vec<String> = totals
+        .iter()
+        .map(|(currency, amount)| {
+            format!(
+                "{{\"currency\":{},\"amount\":{}}}",
+                js_str(currency),
+                number(*amount)
+            )
+        })
+        .collect();
+    format!("[{}]", items.join(","))
+}
+
+pub(super) fn expense_compact(day: &db::Expense) -> String {
+    let items: Vec<String> = day.items.iter().map(expense_item_compact).collect();
+    format!(
+        "{{\"id\":{},\"date\":{},\"items\":[{}],\"totals\":{}}}",
+        day.id,
+        js_str(&day.date),
+        items.join(","),
+        expense_totals_compact(&expense_totals(day)),
+    )
+}
+
+pub(super) fn audit_compact(entry: &db::AuditEntry) -> String {
+    format!(
+        "{{\"id\":{},\"action\":{},\"targetType\":{},\"targetId\":{},\"details\":{},\"createdAt\":{}}}",
+        entry.id,
+        js_str(&entry.action),
+        opt_str(&entry.target_type),
+        opt_i64(entry.target_id),
+        opt_str(&entry.details),
+        js_str(&entry.created_at),
+    )
+}

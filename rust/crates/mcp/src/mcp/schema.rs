@@ -10,6 +10,7 @@ pub(super) const MAX_STRING_LENGTH: usize = 500;
 pub(super) const MAX_TAG_COUNT: usize = 20;
 pub(super) const MAX_NEW_TAGS: usize = 10;
 pub(super) const MAX_BULK_AFFECTED: usize = 1_000;
+pub(super) const MAX_EXPENSE_ITEMS: usize = 20;
 // ── security: validation schemas (port of security.ts) ───
 
 #[derive(Clone, Copy)]
@@ -24,6 +25,9 @@ enum Rule {
         integer: bool,
     },
     Bool,
+    Arr {
+        max_len: usize,
+    },
 }
 
 impl Rule {
@@ -42,6 +46,9 @@ impl Rule {
     const fn b() -> Self {
         Rule::Bool
     }
+    const fn a(max_len: usize) -> Self {
+        Rule::Arr { max_len }
+    }
 }
 
 const CYCLE_ENUM: &[&str] = &[
@@ -54,6 +61,8 @@ const CYCLE_ENUM: &[&str] = &[
 ];
 const STATUS_ENUM: &[&str] = &["active", "paused", "cancelled", "archived"];
 const BULK_ACTION_ENUM: &[&str] = &["status", "delete", "tag_add", "tag_remove"];
+pub(super) const EXPENSE_METHOD_ENUM: &[&str] = &["cash", "card", "bank", "other"];
+const EXPENSE_GROUP_ENUM: &[&str] = &["category", "method", "day"];
 
 fn schema_for(name: &str) -> Vec<(&'static str, Rule)> {
     match name {
@@ -134,6 +143,32 @@ fn schema_for(name: &str) -> Vec<(&'static str, Rule)> {
             ("to", Rule::s(10)),
             ("limit", Rule::n(1.0, 1_000.0, true)),
         ],
+        "list_expenses" => vec![
+            ("date", Rule::s(10)),
+            ("from", Rule::s(10)),
+            ("to", Rule::s(10)),
+            ("all", Rule::b()),
+        ],
+        "get_expense_totals" => vec![
+            ("from", Rule::s(10)),
+            ("to", Rule::s(10)),
+            ("group", Rule::se(10, EXPENSE_GROUP_ENUM)),
+            ("currency", Rule::s(3)),
+        ],
+        "add_expense" => vec![("date", Rule::s(10)), ("items", Rule::a(MAX_EXPENSE_ITEMS))],
+        "delete_expense" => vec![
+            ("selector", Rule::s(50)),
+            ("itemId", Rule::n(1.0, 1_000_000_000.0, true)),
+            ("confirm", Rule::b()),
+        ],
+        "get_audit_logs" => vec![
+            ("action", Rule::s(50)),
+            ("targetId", Rule::n(1.0, 1_000_000_000.0, true)),
+            ("from", Rule::s(10)),
+            ("to", Rule::s(10)),
+            ("limit", Rule::n(1.0, 1_000.0, true)),
+            ("offset", Rule::n(0.0, 1_000_000_000.0, true)),
+        ],
         _ => vec![],
     }
 }
@@ -181,6 +216,15 @@ fn validate_args(
                     return Some(format!("{} must be a boolean", key));
                 }
             }
+            Rule::Arr { max_len } => {
+                let items = match value.as_array() {
+                    Some(items) => items,
+                    None => return Some(format!("{} must be an array", key)),
+                };
+                if items.len() > *max_len {
+                    return Some(format!("{} too long (max {} items)", key, max_len));
+                }
+            }
         }
     }
     None
@@ -213,4 +257,41 @@ pub(super) fn validate_tool_call(
         return Some(format!("Validation error: {}", err));
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(value: serde_json::Value) -> serde_json::Map<String, serde_json::Value> {
+        value.as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn validates_expense_tool_arguments() {
+        let items = serde_json::json!({ "items": [{ "amount": 1, "currency": "JPY" }] });
+        assert!(validate_tool_call("add_expense", Some(&args(items))).is_none());
+
+        let too_many = serde_json::json!({
+            "items": (0..MAX_EXPENSE_ITEMS + 1).map(|_| serde_json::json!({})).collect::<Vec<_>>()
+        });
+        assert!(validate_tool_call("add_expense", Some(&args(too_many))).is_some());
+
+        let wrong_type = serde_json::json!({ "items": "food" });
+        assert!(validate_tool_call("add_expense", Some(&args(wrong_type))).is_some());
+    }
+
+    #[test]
+    fn validates_delete_confirm_and_totals_group() {
+        let missing_confirm = serde_json::json!({ "selector": "2026-11-23" });
+        // Missing optional-by-schema fields are checked by the handler; the
+        // schema only rejects values of the wrong type.
+        assert!(validate_tool_call("delete_expense", Some(&args(missing_confirm))).is_none());
+
+        let bad_confirm = serde_json::json!({ "confirm": "yes" });
+        assert!(validate_tool_call("delete_expense", Some(&args(bad_confirm))).is_some());
+
+        let bad_group = serde_json::json!({ "group": "week" });
+        assert!(validate_tool_call("get_expense_totals", Some(&args(bad_group))).is_some());
+    }
 }
