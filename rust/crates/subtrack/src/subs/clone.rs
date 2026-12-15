@@ -84,7 +84,7 @@ pub fn run_clone(parsed: &ParsedArgs) -> i32 {
     };
     match crate::db::write_subscription(&conn, &new, true) {
         Ok(new_id) => {
-            let _ = crate::db::add_audit_log(
+            crate::audit::record(
                 &conn,
                 "subscription.clone",
                 Some("subscription"),

@@ -98,7 +98,7 @@ pub fn run_tag_delete(parsed: &ParsedArgs) -> i32 {
     };
     match crate::db::remove_tag(&conn, &name, true) {
         Ok(true) => {
-            let _ = crate::db::add_audit_log(
+            crate::audit::record(
                 &conn,
                 "tag.delete",
                 None,
@@ -134,7 +134,7 @@ pub fn run_tag_merge(parsed: &ParsedArgs) -> i32 {
     match crate::db::rename_tag(&source, &target) {
         Ok(true) => {
             if let Ok(conn) = crate::db::open_db() {
-                let _ = crate::db::add_audit_log(
+                crate::audit::record(
                     &conn,
                     "tag.merge",
                     None,
@@ -176,7 +176,7 @@ pub fn run_tag_prune(_parsed: &ParsedArgs) -> i32 {
             0
         }
         Ok(n) => {
-            let _ = crate::db::add_audit_log(
+            crate::audit::record(
                 &conn,
                 "tag.prune",
                 None,

@@ -52,7 +52,7 @@ pub fn run_review(parsed: &ParsedArgs) -> i32 {
     };
 
     let now = crate::date::today();
-    let contract_end = (now + chrono::Duration::days(contract_days))
+    let contract_end = crate::date::checked_add_days(now, contract_days)
         .format("%Y-%m-%d")
         .to_string();
 

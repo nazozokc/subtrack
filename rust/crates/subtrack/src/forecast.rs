@@ -246,7 +246,7 @@ pub fn run_forecast(parsed: &ParsedArgs) -> i32 {
         }
 
         table.push(vec![
-            ansi::dim(&"─".repeat(widths[0] as usize - 2)),
+            ansi::dim(&"─".repeat(widths[0].saturating_sub(2) as usize)),
             ansi::dim("─"),
             ansi::dim("─"),
         ]);

@@ -135,8 +135,11 @@ fn write_compressed_backup(dest: &std::path::Path, encrypt: bool) -> bool {
 /// Create an automatic safety backup before a destructive operation.
 /// Port of `safeAutoBackup` (used by restore and KDF rekey).
 pub fn create_safety_backup(reason: &str, log: bool) -> bool {
-    if let Ok(conn) = crate::db::open_db() {
-        let _ = crate::db::save_db(&conn);
+    if let Ok(conn) = crate::db::open_db()
+        && let Err(e) = crate::db::save_db(&conn)
+    {
+        logger::fail(&format!("Auto-backup failed to save database: {}", e));
+        return false;
     }
     let backup_dir = crate::db::default_backup_dir();
     if let Err(e) = crate::crypto::ensure_private_dir(&backup_dir) {
@@ -195,7 +198,7 @@ fn restore_from_file(file_path: &std::path::Path, force: bool) {
     let n = subs.len();
     let details = format!("Restored {} subscriptions from {}", n, basename(file_path));
     if let Ok(conn) = crate::db::open_db() {
-        let _ = crate::db::add_audit_log(&conn, "backup.restore", None, None, Some(&details), true);
+        crate::audit::record(&conn, "backup.restore", None, None, Some(&details), true);
     }
     logger::success(&format!(
         "Restored {} subscriptions from: {}",
@@ -206,8 +209,11 @@ fn restore_from_file(file_path: &std::path::Path, force: bool) {
 
 /// Port of `handleBackup`.
 pub fn run_backup(parsed: &ParsedArgs) -> i32 {
-    if let Ok(conn) = crate::db::open_db() {
-        let _ = crate::db::save_db(&conn);
+    if let Ok(conn) = crate::db::open_db()
+        && let Err(e) = crate::db::save_db(&conn)
+    {
+        logger::fail(&format!("Backup failed to save database: {}", e));
+        return 1;
     }
 
     let encrypt = parsed.flag("encrypt");

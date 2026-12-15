@@ -78,8 +78,12 @@ fn day_cycle_days_in_month(
     month: u32,
 ) -> Vec<u32> {
     let anchor = date_with_clamped_day(anchor_date.year(), anchor_date.month() - 1, anchor_day);
-    let start = chrono::NaiveDate::from_ymd_opt(year, month, 1).unwrap();
-    let end = chrono::NaiveDate::from_ymd_opt(year, month, days_in_month(year, month)).unwrap();
+    let (Some(start), Some(end)) = (
+        chrono::NaiveDate::from_ymd_opt(year, month, 1),
+        chrono::NaiveDate::from_ymd_opt(year, month, days_in_month(year, month)),
+    ) else {
+        return Vec::new();
+    };
     let k_start = 0.max(div_ceil_js(whole_days_between(anchor, start), days));
     let k_end = whole_days_between(anchor, end).div_euclid(days);
     let mut result = Vec::new();

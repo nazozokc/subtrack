@@ -55,11 +55,15 @@ pub fn format_short_date(d: NaiveDate) -> String {
 /// Days in a month. `month` is 1-12 (human convention).
 pub fn days_in_month(year: i32, month: u32) -> u32 {
     let (y, m) = if month == 12 {
-        (year + 1, 1)
+        (year.saturating_add(1), 1)
     } else {
         (year, month + 1)
     };
-    let first_next = NaiveDate::from_ymd_opt(y, m, 1).unwrap();
+    // Out-of-range years have no representable date; 31 keeps callers from
+    // panicking on hostile input (years are validated at the CLI boundary).
+    let Some(first_next) = NaiveDate::from_ymd_opt(y, m, 1) else {
+        return 31;
+    };
     (first_next - chrono::Duration::days(1)).day()
 }
 
@@ -81,12 +85,36 @@ pub fn date_with_clamped_day(year: i32, month: u32, day: u32) -> NaiveDate {
     } else {
         (year, month)
     };
-    NaiveDate::from_ymd_opt(year, month0 + 1, clamp_day(day, year, month0 + 1)).unwrap()
+    let year = year.clamp(NaiveDate::MIN.year(), NaiveDate::MAX.year());
+    NaiveDate::from_ymd_opt(year, month0 + 1, clamp_day(day, year, month0 + 1))
+        .unwrap_or(NaiveDate::MAX)
 }
 
 /// Whole local-calendar days between two dates.
 pub fn whole_days_between(from: NaiveDate, to: NaiveDate) -> i64 {
     (to - from).num_days()
+}
+
+/// `date + days`, saturating at the representable range instead of panicking
+/// on huge user-supplied windows (chrono's `Duration::days` panics out of range).
+pub fn checked_add_days(date: NaiveDate, days: i64) -> NaiveDate {
+    match chrono::TimeDelta::try_days(days).and_then(|d| date.checked_add_signed(d)) {
+        Some(result) => result,
+        None if days >= 0 => NaiveDate::MAX,
+        None => NaiveDate::MIN,
+    }
+}
+
+/// `date - days` (saturating; `i64::MIN` does not overflow).
+pub fn checked_sub_days(date: NaiveDate, days: i64) -> NaiveDate {
+    checked_add_days(date, days.saturating_neg())
+}
+
+/// Current UTC time minus `days`, saturating instead of panicking.
+pub fn utc_days_ago(days: i64) -> chrono::DateTime<chrono::Utc> {
+    chrono::TimeDelta::try_days(days.max(0))
+        .and_then(|d| chrono::Utc::now().checked_sub_signed(d))
+        .unwrap_or(chrono::DateTime::<chrono::Utc>::MIN_UTC)
 }
 
 /// Date `k` billing-periods after the anchor, advanced by calendar days.

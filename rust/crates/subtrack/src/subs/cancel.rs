@@ -98,7 +98,7 @@ pub fn run_cancel(parsed: &ParsedArgs) -> i32 {
         fail(&format!("Failed to cancel subscription: {}", e));
         return 1;
     }
-    let _ = crate::db::add_audit_log(
+    crate::audit::record(
         &conn,
         "subscription.cancel",
         Some("subscription"),
@@ -106,7 +106,10 @@ pub fn run_cancel(parsed: &ParsedArgs) -> i32 {
         Some(&sub.name),
         false,
     );
-    let _ = crate::db::save_db(&conn);
+    if let Err(e) = crate::db::save_db(&conn) {
+        fail(&format!("Failed to cancel subscription: {}", e));
+        return 1;
+    }
     logger::success(&format!("Cancelled: \"{}\"", sub.name));
     info(&format!(
         "Remove it permanently with: subtrack delete {}",

@@ -162,8 +162,10 @@ pub(super) fn handle_bulk_operations(
         }
     }
 
-    if result_count > 0 {
-        let _ = db::save_db(&conn);
+    if result_count > 0
+        && let Err(e) = db::save_db(&conn)
+    {
+        return Resp::err(format!("Failed to save database: {}", e));
     }
 
     let filters = format!(

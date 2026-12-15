@@ -300,10 +300,13 @@ pub fn run_edit(parsed: &ParsedArgs) -> i32 {
             &new_currency,
         );
     }
-    let _ = crate::db::save_db(&conn);
+    if let Err(e) = crate::db::save_db(&conn) {
+        fail(&format!("Failed to edit subscription: {}", e));
+        return 1;
+    }
     let updated = crate::db::get_subscription_by_id(sub.id).ok().flatten();
     let details = format!("{}: {} changed", sub.name, changed_keys.join(", "));
-    let _ = crate::db::add_audit_log(
+    crate::audit::record(
         &conn,
         "subscription.edit",
         Some("subscription"),
@@ -311,7 +314,10 @@ pub fn run_edit(parsed: &ParsedArgs) -> i32 {
         Some(&details),
         false,
     );
-    let _ = crate::db::save_db(&conn);
+    if let Err(e) = crate::db::save_db(&conn) {
+        fail(&format!("Failed to edit subscription: {}", e));
+        return 1;
+    }
     if let Some(u) = updated {
         logger::success(&format!(
             "Updated: {} — {}/{}",

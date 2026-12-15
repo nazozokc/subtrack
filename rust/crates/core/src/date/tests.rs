@@ -196,3 +196,23 @@ fn get_billing_day_falls_back_to_created_day() {
     assert_eq!(get_billing_day(None, "bogus"), 1);
     assert_eq!(get_billing_day(None, "2026-02-30"), 1);
 }
+
+#[test]
+fn checked_day_arithmetic_saturates_instead_of_panicking() {
+    let base = d(2026, 1, 1);
+    assert_eq!(checked_add_days(base, 1), d(2026, 1, 2));
+    assert_eq!(checked_sub_days(base, 1), d(2025, 12, 31));
+    assert_eq!(checked_add_days(base, i64::MAX), NaiveDate::MAX);
+    assert_eq!(checked_add_days(base, i64::MIN), NaiveDate::MIN);
+    // i64::MIN must not overflow when negated
+    assert_eq!(checked_sub_days(base, i64::MIN), NaiveDate::MAX);
+}
+
+#[test]
+fn days_in_month_survives_extreme_years() {
+    // Must not panic on years chrono cannot represent.
+    assert!(days_in_month(i32::MAX, 12) > 0);
+    assert!(days_in_month(i32::MIN, 1) > 0);
+    let max = NaiveDate::MAX;
+    assert!(date_with_clamped_day(i32::MAX, 11, 31) <= max);
+}

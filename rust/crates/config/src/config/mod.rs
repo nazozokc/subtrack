@@ -109,11 +109,26 @@ fn read_config() -> Config {
         serde_json::Value::String("normal".into()),
     );
     let path = subtrack_core::crypto::config_dir().join("config.json");
-    let Ok(decrypted) = subtrack_core::crypto::decrypt_file_if_needed(&path) else {
-        return cfg;
+    let decrypted = match subtrack_core::crypto::decrypt_file_if_needed(&path) {
+        Ok(d) => d,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return cfg,
+        Err(e) => {
+            subtrack_core::logger::warn(&format!(
+                "Failed to read config.json ({}); using defaults. The file is left untouched.",
+                e
+            ));
+            return cfg;
+        }
     };
-    let Ok(json) = serde_json::from_slice::<serde_json::Value>(&decrypted) else {
-        return cfg;
+    let json = match serde_json::from_slice::<serde_json::Value>(&decrypted) {
+        Ok(j) => j,
+        Err(e) => {
+            subtrack_core::logger::warn(&format!(
+                "Failed to parse config.json ({}); using defaults. The file is left untouched.",
+                e
+            ));
+            return cfg;
+        }
     };
     let obj = json.as_object();
     let get = |k: &str| -> Option<&serde_json::Value> { obj?.get(k) };
@@ -311,7 +326,7 @@ fn prepare_value(key: &str, value: &str) -> Result<serde_json::Value, String> {
     }
     match key {
         "defaultCurrency" => {
-            if !(value.len() == 3 && value.bytes().all(|b| b.is_ascii_uppercase())) {
+            if !subtrack_core::validation::is_valid_currency(value) {
                 bad!(format!("Invalid currency code: \"{}\"", value));
             }
             Ok(value.into())
@@ -429,15 +444,17 @@ pub fn handle_config_set(key: &str, value: &str) -> i32 {
     } else {
         value.to_string()
     };
-    if let Ok(conn) = subtrack_db::db::open_db() {
-        let _ = subtrack_db::db::add_audit_log(
+    if let Ok(conn) = subtrack_db::db::open_db()
+        && let Err(e) = subtrack_db::db::add_audit_log(
             &conn,
             "config.set",
             None,
             None,
             Some(&format!("{} = {}", key, display)),
             true,
-        );
+        )
+    {
+        subtrack_core::logger::warn(&format!("Failed to write audit log entry: {}", e));
     }
     subtrack_core::logger::success(&format!("Set {} = {}", key, display));
     0
@@ -470,7 +487,18 @@ fn save_config_raw(raw: &serde_json::Map<String, serde_json::Value>) -> std::io:
     let key = subtrack_core::crypto::get_or_create_key()?;
     let mut bytes = subtrack_core::crypto::CONFIG_MAGIC.to_vec();
     bytes.extend(subtrack_core::crypto::encrypt_buffer(&key, json.as_bytes()));
-    subtrack_core::crypto::write_secret_file(&dir.join("config.json"), &bytes)
+    let path = dir.join("config.json");
+    // Never overwrite a config we could not read: a transient key/passphrase
+    // problem would otherwise replace the real config with defaults.
+    if path.exists()
+        && let Err(e) = subtrack_core::crypto::decrypt_file_if_needed(&path)
+    {
+        return Err(std::io::Error::other(format!(
+            "Refusing to overwrite unreadable config.json ({}). Fix the encryption key or passphrase first.",
+            e
+        )));
+    }
+    subtrack_core::crypto::write_secret_file_atomic(&path, &bytes)
 }
 
 /// Re-encrypt `config.json` with the active (latest) key. Returns `true` when a
@@ -499,8 +527,16 @@ pub fn rekey_config_to_latest() -> std::io::Result<bool> {
 /// Port of `handleConfigReset`.
 pub fn handle_config_reset() -> i32 {
     let dir = subtrack_core::crypto::config_dir();
-    let _ = std::fs::remove_file(dir.join("config.json"));
-    let _ = std::fs::remove_file(dir.join("config.json.sha256"));
+    for name in ["config.json", "config.json.sha256"] {
+        match std::fs::remove_file(dir.join(name)) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                subtrack_core::logger::fail(&format!("Failed to remove {}: {}", name, e));
+                return 1;
+            }
+        }
+    }
     reload_config();
     subtrack_core::logger::success("Config reset to defaults");
     0

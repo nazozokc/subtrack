@@ -44,6 +44,23 @@ const ACTION_LABELS: &[(&str, &str)] = &[
     ("template.use", "Template Use"),
 ];
 
+/// Best-effort audit entry.
+///
+/// The action has already happened by the time this is called, so a failure
+/// must not abort it — but it must not be silent either.
+pub fn record(
+    conn: &crate::db::Connection,
+    action: &str,
+    target_type: Option<&str>,
+    target_id: Option<i64>,
+    details: Option<&str>,
+    persist: bool,
+) {
+    if let Err(e) = db::add_audit_log(conn, action, target_type, target_id, details, persist) {
+        logger::warn(&format!("Failed to write audit log entry: {}", e));
+    }
+}
+
 fn format_action(action: &str) -> String {
     ACTION_LABELS
         .iter()
@@ -253,7 +270,7 @@ fn run_audit_prune(parsed: &ParsedArgs) -> i32 {
         .and_then(|d| d.parse::<i64>().ok())
         .unwrap_or(90);
     let force = parsed.flag("force");
-    let before = (chrono::Utc::now() - chrono::Duration::days(days))
+    let before = crate::date::utc_days_ago(days)
         .format("%Y-%m-%d %H:%M:%S")
         .to_string();
 

@@ -3,8 +3,18 @@
 use std::path::{Component, Path, PathBuf};
 
 /// Default trusted base directories: home and temp.
+///
+/// A root or empty base (for example `HOME=/` in a container or cron) would
+/// make every absolute path "safe", so those are dropped.
 pub fn default_bases() -> Vec<PathBuf> {
-    vec![crate::crypto::home_dir(), std::env::temp_dir()]
+    trusted_bases(crate::crypto::home_dir(), std::env::temp_dir())
+}
+
+fn trusted_bases(home: PathBuf, temp: PathBuf) -> Vec<PathBuf> {
+    [home, temp]
+        .into_iter()
+        .filter(|base| base.is_absolute() && base != Path::new("/"))
+        .collect()
 }
 
 /// Port of `safePath` (requires the path to exist).
@@ -164,6 +174,16 @@ mod tests {
 
         // outside the base → rejected
         assert!(resolve_safe_output_path(&bases, "/etc/subtrack-evil.json").is_none());
+    }
+
+    #[test]
+    fn root_and_empty_bases_are_not_trusted() {
+        // HOME=/ would otherwise allow every absolute path.
+        let bases = trusted_bases(PathBuf::from("/"), PathBuf::from("/tmp"));
+        assert_eq!(bases, vec![PathBuf::from("/tmp")]);
+        let bases = trusted_bases(PathBuf::new(), PathBuf::from("/tmp"));
+        assert_eq!(bases, vec![PathBuf::from("/tmp")]);
+        assert!(resolve_safe_path(&[PathBuf::from("/")], "/etc/passwd").is_some());
     }
 
     #[test]

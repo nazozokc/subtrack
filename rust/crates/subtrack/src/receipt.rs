@@ -55,11 +55,8 @@ fn read_receipts(file: &str) -> Result<Vec<RawEmail>, String> {
         return Ok(out);
     }
     if lower.ends_with(".csv") {
-        let lines: Vec<&str> = text
-            .split(['\r', '\n'])
-            .filter(|l| !l.is_empty())
-            .skip(1)
-            .collect();
+        let records = crate::io::csv_records(&text);
+        let lines: Vec<&String> = records.iter().skip(1).collect();
         if lines.len() > 10_000 {
             return Err(format!(
                 "CSV file has {} data rows (max 10000)",
@@ -68,7 +65,10 @@ fn read_receipts(file: &str) -> Result<Vec<RawEmail>, String> {
         }
         let mut out = Vec::new();
         for line in lines {
-            let cols: Vec<String> = line.split(',').map(|s| s.trim().to_string()).collect();
+            let cols: Vec<String> = crate::io::parse_csv_line(line)
+                .into_iter()
+                .map(|s| s.trim().to_string())
+                .collect();
             let body = cols.first().cloned().unwrap_or_default();
             let subject = cols.get(1).cloned().filter(|s| !s.is_empty());
             let from = cols.get(2).cloned().filter(|s| !s.is_empty());
@@ -162,7 +162,7 @@ pub fn run_receipt(parsed: &ParsedArgs) -> i32 {
         return 1;
     }
     let details = format!("{} receipt candidate(s) imported", candidates.len());
-    let _ = crate::db::add_audit_log(
+    crate::audit::record(
         &conn,
         "suggestion.receipt",
         None,
@@ -179,4 +179,32 @@ pub fn run_receipt(parsed: &ParsedArgs) -> i32 {
         candidates.len()
     ));
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn csv_receipts_honor_quoted_commas() {
+        let path = std::env::temp_dir().join(format!(
+            "subtrack-receipt-{}-{}.csv",
+            std::process::id(),
+            crate::crypto::random_hex(4)
+        ));
+        // body contains a comma and a newline inside quotes; subject and from
+        // are in the following columns.
+        std::fs::write(
+            &path,
+            "body,subject,from\n\
+             \"You paid 12,00 USD\nThanks\",Your receipt,Bank <b@example.com>\n",
+        )
+        .unwrap();
+        let rows = read_receipts(path.to_str().unwrap()).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].body, "You paid 12,00 USD\nThanks");
+        assert_eq!(rows[0].subject.as_deref(), Some("Your receipt"));
+        assert_eq!(rows[0].from.as_deref(), Some("Bank <b@example.com>"));
+    }
 }

@@ -40,7 +40,14 @@ pub(super) fn mask_secret(value: &str) -> String {
     }
     let host = match authority.rfind('@') {
         Some(at) => format!("***@{}", &authority[at + 1..]),
-        None => authority.to_string(),
+        None => match authority.split_once(':') {
+            // A port is not a secret, but anything else after ':' may be a
+            // password in a malformed URL without '@'.
+            Some((host, rest)) if !rest.chars().all(|c| c.is_ascii_digit()) => {
+                format!("{}:***", host)
+            }
+            _ => authority.to_string(),
+        },
     };
     let masked_tail = if tail.is_empty() { "" } else { "/***" };
     format!("{}://{}{}", scheme, host, masked_tail)
@@ -177,6 +184,16 @@ mod tests {
         assert_eq!(
             mask_secret("https://user:pass@example.com"),
             "https://***@example.com"
+        );
+        // No '@': a non-numeric part after ':' is treated as a secret.
+        assert_eq!(
+            mask_secret("https://user:pass.example.com/hook"),
+            "https://user:***/***"
+        );
+        // A numeric port is not a secret.
+        assert_eq!(
+            mask_secret("http://localhost:8080/hook"),
+            "http://localhost:8080/***"
         );
         assert_eq!(mask_secret("not-a-url"), "(set)");
     }

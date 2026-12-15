@@ -26,11 +26,15 @@ pub fn quote_string(s: &str) -> String {
 }
 
 /// JS-style number: integral values print without a decimal point.
+/// Non-finite values become `null`, matching `JSON.stringify`.
 pub fn number(v: f64) -> String {
+    if !v.is_finite() {
+        return "null".to_string();
+    }
     if v == 0.0 {
         return "0".to_string();
     }
-    if v.is_finite() && v.fract() == 0.0 && v.abs() < 1e21 {
+    if v.fract() == 0.0 && v.abs() < 1e21 {
         format!("{}", v as i64)
     } else {
         format!("{}", v)

@@ -21,7 +21,7 @@ pub fn upcoming_within_days(subs: &[Subscription], days: i64) -> Vec<Entry> {
         return Vec::new();
     }
     let now = today();
-    let end = now + chrono::Duration::days(days);
+    let end = crate::date::checked_add_days(now, days);
     let mut entries: Vec<Entry> = Vec::new();
     for (idx, sub) in subs.iter().enumerate() {
         let next =
