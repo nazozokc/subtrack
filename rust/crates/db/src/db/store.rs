@@ -11,10 +11,11 @@ pub fn db_file_size() -> i64 {
         .unwrap_or(0)
 }
 
-/// `PRAGMA integrity_check` → the reported string (defaults to "ok").
+/// `PRAGMA integrity_check` → the reported string. A query failure is
+/// reported as an error instead of being masked as "ok".
 pub fn integrity_check(conn: &Connection) -> String {
     conn.query_row("PRAGMA integrity_check", [], |row| row.get::<_, String>(0))
-        .unwrap_or_else(|_| "ok".to_string())
+        .unwrap_or_else(|e| format!("error: {}", e))
 }
 
 /// Run `VACUUM` and persist. Port of the maintenance/cleanup VACUUM step.

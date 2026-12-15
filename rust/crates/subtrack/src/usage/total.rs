@@ -29,10 +29,20 @@ pub fn run_usage_total(parsed: &ParsedArgs) -> i32 {
         }
     };
 
-    let total = get_llm_usage_total(&from, &to).unwrap_or(0);
-    let by_provider = get_llm_usage_total_by_provider(&from, &to).unwrap_or_default();
-    let by_model = get_llm_usage_total_by_model(&from, &to).unwrap_or_default();
-    let (input_tokens, output_tokens) = get_llm_usage_token_total(&from, &to).unwrap_or((0, 0));
+    let (total, by_provider, by_model, (input_tokens, output_tokens)) = match (
+        get_llm_usage_total(&from, &to),
+        get_llm_usage_total_by_provider(&from, &to),
+        get_llm_usage_total_by_model(&from, &to),
+        get_llm_usage_token_total(&from, &to),
+    ) {
+        (Ok(total), Ok(by_provider), Ok(by_model), Ok(tokens)) => {
+            (total, by_provider, by_model, tokens)
+        }
+        (Err(e), _, _, _) | (_, Err(e), _, _) | (_, _, Err(e), _) | (_, _, _, Err(e)) => {
+            logger::fail(&format!("Failed to read usage totals: {}", e));
+            return 1;
+        }
+    };
 
     if parsed.flag("json") {
         let providers: Vec<String> = by_provider

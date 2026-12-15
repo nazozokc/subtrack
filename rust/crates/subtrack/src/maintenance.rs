@@ -187,6 +187,13 @@ pub fn run_maintenance(parsed: &ParsedArgs) -> i32 {
                 format_bytes(after_size),
                 format_bytes(saved)
             ));
+        } else if saved < 0 {
+            logger::warn(&format!(
+                "VACUUM complete: {} → {} (grew by {})",
+                format_bytes(before_size),
+                format_bytes(after_size),
+                format_bytes(-saved)
+            ));
         } else {
             info("VACUUM complete: no space reclaimed (database already optimized)");
         }

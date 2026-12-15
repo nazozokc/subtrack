@@ -46,7 +46,7 @@ pub fn get_trials() -> std::io::Result<Vec<Trial>> {
 pub fn get_trials_expiring_soon(days: i64) -> std::io::Result<Vec<Trial>> {
     let conn = open_db()?;
     let from = subtrack_core::date::today_string();
-    let to = (subtrack_core::date::today() + chrono::Duration::days(days))
+    let to = (subtrack_core::date::checked_add_days(subtrack_core::date::today(), days))
         .format("%Y-%m-%d")
         .to_string();
     let mut stmt = conn

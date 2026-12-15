@@ -110,7 +110,7 @@ pub(super) fn json_methods(
         };
         let mut amount = entry.converted_price;
         if let (Some(_), Some(conv)) = (currency, converted_amounts) {
-            match conv[i] {
+            match conv.get(i).copied().flatten() {
                 Some(v) => amount = v,
                 None => continue,
             }

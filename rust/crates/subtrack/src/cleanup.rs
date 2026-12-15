@@ -92,7 +92,7 @@ pub fn run_cleanup(parsed: &ParsedArgs) -> i32 {
     }
 
     // ── Prune audit logs ────────────────────────────────
-    let before = (chrono::Utc::now() - chrono::Duration::days(audit_days))
+    let before = subtrack_core::date::utc_days_ago(audit_days)
         .format("%Y-%m-%d %H:%M:%S")
         .to_string();
     let pruned_audit = db::prune_audit_logs(&conn, &before, false).unwrap_or(0);
@@ -118,8 +118,11 @@ pub fn run_cleanup(parsed: &ParsedArgs) -> i32 {
         info("Tags: no orphans found");
     }
 
-    if pruned_audit > 0 || pruned_tags > 0 {
-        let _ = db::save_db(&conn);
+    if (pruned_audit > 0 || pruned_tags > 0)
+        && let Err(e) = db::save_db(&conn)
+    {
+        logger::fail(&format!("Failed to save database: {}", e));
+        return 1;
     }
 
     if json {

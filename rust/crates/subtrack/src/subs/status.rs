@@ -37,7 +37,7 @@ pub fn run_unarchive(parsed: &ParsedArgs) -> i32 {
     };
     match crate::db::unarchive_subscription(&conn, id, true) {
         Ok(true) => {
-            let _ = crate::db::add_audit_log(
+            crate::audit::record(
                 &conn,
                 "subscription.unarchive",
                 Some("subscription"),
@@ -76,7 +76,7 @@ pub fn run_archive(parsed: &ParsedArgs) -> i32 {
             };
             match crate::db::archive_subscription(&conn, id, true) {
                 Ok(true) => {
-                    let _ = crate::db::add_audit_log(
+                    crate::audit::record(
                         &conn,
                         "subscription.archive",
                         Some("subscription"),
@@ -208,7 +208,7 @@ fn change_status(parsed: &ParsedArgs, target: &str) -> i32 {
             fail(&format!("Failed to update: {}", e));
             return 1;
         }
-        let _ = crate::db::add_audit_log(
+        crate::audit::record(
             &conn,
             if target == "active" {
                 "subscription.resume"
@@ -330,7 +330,7 @@ pub fn run_renew(parsed: &ParsedArgs) -> i32 {
                 &sub.currency,
                 &new_currency,
             );
-            let _ = crate::db::add_audit_log(
+            crate::audit::record(
                 &conn,
                 "subscription.renew",
                 Some("subscription"),
@@ -338,7 +338,10 @@ pub fn run_renew(parsed: &ParsedArgs) -> i32 {
                 Some(&format!("{} renewed", sub.name)),
                 false,
             );
-            let _ = crate::db::save_db(&conn);
+            if let Err(e) = crate::db::save_db(&conn) {
+                fail(&format!("Failed to renew subscription: {}", e));
+                return 1;
+            }
             logger::success(&format!("Renewed: {}", sub.name));
             0
         }

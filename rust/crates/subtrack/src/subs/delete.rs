@@ -88,7 +88,7 @@ pub fn run_delete(parsed: &ParsedArgs) -> i32 {
                     logger::fail(&format!("Failed to delete: {}", e));
                     continue;
                 }
-                let _ = crate::db::add_audit_log(
+                crate::audit::record(
                     &conn,
                     "subscription.delete",
                     Some("subscription"),

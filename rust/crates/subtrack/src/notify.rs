@@ -21,7 +21,7 @@ fn calc_upcoming(days: i64) -> Vec<(Subscription, NaiveDate)> {
         return Vec::new();
     }
     let now = today();
-    let end = now + chrono::Duration::days(days);
+    let end = crate::date::checked_add_days(now, days);
     let mut entries: Vec<(usize, NaiveDate)> = Vec::new();
     for (idx, sub) in subs.iter().enumerate() {
         let next =
@@ -191,9 +191,10 @@ fn send_os_notification(entries: &[(Subscription, NaiveDate)], days: i64) {
         if count > 1 { "s" } else { "" },
         days_label(days)
     );
-    // linux: notify-send
+    // linux: notify-send. Options go first and `--` terminates them so a
+    // subscription name starting with `-` cannot be parsed as an option.
     let _ = std::process::Command::new("notify-send")
-        .args([&title, &message, "-t", "10000"])
+        .args(["-t", "10000", "--", &title, &message])
         .status();
 }
 
@@ -211,11 +212,10 @@ fn send_slack_notification(
     let attachments: Vec<String> = entries
         .iter()
         .map(|(sub, _)| {
-            format!(
-                "{{\"color\":\"#36a64f\",\"text\":\"{}: {}/{}\"}}",
-                escape_json(&sub.name),
-                format_price(sub.price, &sub.currency),
-                sub.cycle
+            slack_attachment(
+                &sub.name,
+                &format_price(sub.price, &sub.currency),
+                &sub.cycle,
             )
         })
         .collect();
@@ -252,15 +252,7 @@ fn send_webhook_notification(
     };
     let entries_json: Vec<String> = entries
         .iter()
-        .map(|(sub, _)| {
-            format!(
-                "{{\"name\":\"{}\",\"price\":{},\"currency\":\"{}\",\"cycle\":\"{}\"}}",
-                escape_json(&sub.name),
-                crate::json::number(sub.price),
-                sub.currency,
-                sub.cycle
-            )
-        })
+        .map(|(sub, _)| webhook_entry(&sub.name, sub.price, &sub.currency, &sub.cycle))
         .collect();
     let payload = format!(
         "{{\"event\":\"upcoming_bills\",\"days\":{},\"count\":{},\"entries\":[{}]}}",
@@ -281,15 +273,39 @@ fn send_webhook_notification(
     }
 }
 
-fn escape_json(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('"', "\\\"")
+fn slack_attachment(name: &str, price: &str, cycle: &str) -> String {
+    format!(
+        "{{\"color\":\"#36a64f\",\"text\":{}}}",
+        quote_string(&format!("{}: {}/{}", name, price, cycle))
+    )
+}
+
+fn webhook_entry(name: &str, price: f64, currency: &str, cycle: &str) -> String {
+    format!(
+        "{{\"name\":{},\"price\":{},\"currency\":{},\"cycle\":{}}}",
+        quote_string(name),
+        crate::json::number(price),
+        quote_string(currency),
+        quote_string(cycle)
+    )
+}
+
+/// Only http(s) URLs are accepted. Also keeps the value from ever being
+/// interpreted as a curl option.
+fn valid_webhook_url(url: &str) -> bool {
+    url.starts_with("http://") || url.starts_with("https://")
 }
 
 /// One-shot HTTP POST via `curl` (no TLS stack in the binary). Returns the
 /// HTTP status code, or None on transport failure.
 fn http_post(url: &str, payload: &str) -> Option<i64> {
+    if !valid_webhook_url(url) {
+        return None;
+    }
     let out = std::process::Command::new("curl")
         .args([
+            // Never read ~/.curlrc: its contents are outside subtrack's control.
+            "-q",
             "-s",
             "-o",
             "/dev/null",
@@ -303,6 +319,9 @@ fn http_post(url: &str, payload: &str) -> Option<i64> {
             "10",
             "-d",
             payload,
+            // `--url` takes the next argument as a value even when it starts
+            // with `-`, so a crafted config value cannot inject an option.
+            "--url",
             url,
         ])
         .output()
@@ -325,5 +344,45 @@ fn status_text(status: i64) -> &'static str {
         503 => "Service Unavailable",
         504 => "Gateway Timeout",
         _ => "Error",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn webhook_url_must_be_http_or_https() {
+        assert!(valid_webhook_url("https://hooks.slack.com/services/x"));
+        assert!(valid_webhook_url("http://localhost:8080/hook"));
+        assert!(!valid_webhook_url("--config=/etc/passwd"));
+        assert!(!valid_webhook_url("-o/tmp/pwned"));
+        assert!(!valid_webhook_url("file:///etc/passwd"));
+        assert!(!valid_webhook_url(""));
+    }
+
+    #[test]
+    fn webhook_entry_is_valid_json_for_hostile_names() {
+        let entry = webhook_entry(
+            "quote\" backslash\\ newline\n tab\t ctrl\u{1}",
+            12.5,
+            "USD",
+            "monthly",
+        );
+        let parsed: serde_json::Value = serde_json::from_str(&entry).unwrap();
+        assert_eq!(
+            parsed["name"],
+            "quote\" backslash\\ newline\n tab\t ctrl\u{1}"
+        );
+        assert_eq!(parsed["price"], 12.5);
+        assert_eq!(parsed["currency"], "USD");
+    }
+
+    #[test]
+    fn slack_attachment_is_valid_json_for_hostile_names() {
+        let attachment = slack_attachment("a\"b\nc", "USD 10", "monthly");
+        let parsed: serde_json::Value = serde_json::from_str(&attachment).unwrap();
+        assert_eq!(parsed["text"], "a\"b\nc: USD 10/monthly");
+        assert_eq!(parsed["color"], "#36a64f");
     }
 }

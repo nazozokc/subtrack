@@ -56,7 +56,7 @@ pub(super) fn parse_bank(email: &RawEmail) -> Option<Candidate> {
             continue;
         };
         let name = strip_tags(&nm[1]);
-        if name.is_empty() || name.len() > 100 {
+        if name.is_empty() || name.chars().count() > 100 {
             continue;
         }
         let amount = parse_num(&am[1]);

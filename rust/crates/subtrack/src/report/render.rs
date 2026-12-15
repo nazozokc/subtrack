@@ -86,11 +86,16 @@ pub fn run_report(parsed: &ParsedArgs) -> i32 {
     }
 
     let top = calc_top(&display_subs, 5);
-    let price_changes: Vec<crate::db::PriceChange> = get_all_price_changes()
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|c| c.changed_at.starts_with(&format!("{}-", year)))
-        .collect();
+    let price_changes: Vec<crate::db::PriceChange> = match get_all_price_changes() {
+        Ok(changes) => changes,
+        Err(e) => {
+            warn(&format!("Could not read price history: {}", e));
+            Vec::new()
+        }
+    }
+    .into_iter()
+    .filter(|c| c.changed_at.starts_with(&format!("{}-", year)))
+    .collect();
     let added = calc_added(&subs, year);
     let cancelled = calc_cancelled(&subs, year);
 

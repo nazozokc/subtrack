@@ -164,17 +164,13 @@ pub fn add_audit_log(
     details: Option<&str>,
     persist: bool,
 ) -> std::io::Result<bool> {
-    let r = conn.execute(
+    conn.execute(
         "INSERT INTO audit_log (action, target_type, target_id, details) VALUES (?, ?, ?, ?)",
         params![action, target_type, target_id, details],
-    );
-    match r {
-        Ok(_) => {
-            if persist {
-                save_db(conn)?;
-            }
-            Ok(true)
-        }
-        Err(_) => Ok(false),
+    )
+    .map_err(|e| std::io::Error::other(e.to_string()))?;
+    if persist {
+        save_db(conn)?;
     }
+    Ok(true)
 }

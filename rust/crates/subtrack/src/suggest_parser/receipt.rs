@@ -125,7 +125,7 @@ pub(super) fn parse_receipt_service(email: &RawEmail) -> Option<Candidate> {
             Some(m) => m.as_str().trim().to_string(),
             None => p.label.to_string(),
         };
-        if name.len() > 100 {
+        if name.chars().count() > 100 {
             continue;
         }
         let symbol = amount_match.get(1).map(|m| m.as_str()).unwrap_or("");

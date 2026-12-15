@@ -224,6 +224,9 @@ fn validate_args(
                 if items.len() > *max_len {
                     return Some(format!("{} too long (max {} items)", key, max_len));
                 }
+                if !items.iter().all(|item| item.is_object()) {
+                    return Some(format!("{} items must be objects", key));
+                }
             }
         }
     }
@@ -243,14 +246,20 @@ pub(super) fn validate_tool_call(
     let obj = args.unwrap_or(&empty);
     let raw = serde_json::to_string(&serde_json::Value::Object(obj.clone()))
         .unwrap_or_else(|_| "{}".to_string());
-    if raw.chars().count() > MAX_REQUEST_SIZE {
+    if raw.len() > MAX_REQUEST_SIZE {
         return Some(format!(
             "Request too large ({} bytes, max {})",
-            raw.chars().count(),
+            raw.len(),
             MAX_REQUEST_SIZE
         ));
     }
     let schema = schema_for(name);
+    if let Some(key) = obj
+        .keys()
+        .find(|key| !schema.iter().any(|(known, _)| known == key))
+    {
+        return Some(format!("Validation error: unknown argument \"{}\"", key));
+    }
     if !schema.is_empty()
         && let Some(err) = validate_args(obj, &schema)
     {
@@ -265,6 +274,27 @@ mod tests {
 
     fn args(value: serde_json::Value) -> serde_json::Map<String, serde_json::Value> {
         value.as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn rejects_unknown_arguments() {
+        let typo = serde_json::json!({ "confirmm": true });
+        assert!(validate_tool_call("delete_expense", Some(&args(typo))).is_some());
+        let no_args_tool = serde_json::json!({ "anything": 1 });
+        assert!(validate_tool_call("get_summary", Some(&args(no_args_tool))).is_some());
+    }
+
+    #[test]
+    fn rejects_non_object_expense_items() {
+        let bad = serde_json::json!({ "items": ["food"] });
+        assert!(validate_tool_call("add_expense", Some(&args(bad))).is_some());
+    }
+
+    #[test]
+    fn request_size_limit_counts_bytes_not_chars() {
+        // 60_000 chars, 180_000 bytes: under the limit if counted in chars.
+        let huge = serde_json::json!({ "notes": "あ".repeat(60_000) });
+        assert!(validate_tool_call("add_subscription", Some(&args(huge))).is_some());
     }
 
     #[test]

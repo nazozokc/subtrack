@@ -21,6 +21,23 @@ fn num_json(v: Option<&serde_json::Value>) -> Option<f64> {
         _ => None,
     }
 }
+
+/// Token counts come from untrusted log files: reject negatives and
+/// non-finite values, and clamp instead of relying on `as i64` saturation.
+fn token_count(v: Option<&serde_json::Value>) -> i64 {
+    match num_json(v) {
+        Some(n) if n.is_finite() && n > 0.0 => n.min(i64::MAX as f64) as i64,
+        _ => 0,
+    }
+}
+
+/// Cost in cents from untrusted logs: only finite, non-negative values.
+fn cost_cents(v: Option<&serde_json::Value>) -> f64 {
+    match num_json(v) {
+        Some(n) if n.is_finite() && n >= 0.0 => n,
+        _ => 0.0,
+    }
+}
 fn unix_ts_to_date(ts: Option<f64>) -> String {
     match ts {
         Some(t) if t != 0.0 => match chrono::DateTime::from_timestamp(t as i64, 0) {
@@ -61,9 +78,9 @@ fn parse_response_json(obj: &serde_json::Value) -> Option<ParsedLogEntry> {
             Some(i) => (&model[..i], &model[i + 1..]),
             None => ("unknown", model),
         };
-        let input_tokens = num_json(usage.get("prompt_tokens")).unwrap_or(0.0) as i64;
-        let output_tokens = num_json(usage.get("completion_tokens")).unwrap_or(0.0) as i64;
-        let cost_cents = num_json(usage.get("cost")).unwrap_or(0.0);
+        let input_tokens = token_count(usage.get("prompt_tokens"));
+        let output_tokens = token_count(usage.get("completion_tokens"));
+        let cost_cents = cost_cents(usage.get("cost"));
         if input_tokens == 0 && output_tokens == 0 && cost_cents == 0.0 {
             return None;
         }
@@ -79,8 +96,8 @@ fn parse_response_json(obj: &serde_json::Value) -> Option<ParsedLogEntry> {
     }
 
     if is_openai {
-        let input_tokens = num_json(usage.get("prompt_tokens")).unwrap_or(0.0) as i64;
-        let output_tokens = num_json(usage.get("completion_tokens")).unwrap_or(0.0) as i64;
+        let input_tokens = token_count(usage.get("prompt_tokens"));
+        let output_tokens = token_count(usage.get("completion_tokens"));
         if input_tokens == 0 && output_tokens == 0 {
             return None;
         }
@@ -96,8 +113,8 @@ fn parse_response_json(obj: &serde_json::Value) -> Option<ParsedLogEntry> {
     }
 
     if is_anthropic {
-        let input_tokens = num_json(usage.get("input_tokens")).unwrap_or(0.0) as i64;
-        let output_tokens = num_json(usage.get("output_tokens")).unwrap_or(0.0) as i64;
+        let input_tokens = token_count(usage.get("input_tokens"));
+        let output_tokens = token_count(usage.get("output_tokens"));
         if input_tokens == 0 && output_tokens == 0 {
             return None;
         }
@@ -288,7 +305,7 @@ pub fn run_usage_import(parsed: &ParsedArgs) -> i32 {
             ));
         }
 
-        let Some(cost) = cost_cents else {
+        let Some(cost) = cost_cents.filter(|c| c.is_finite() && *c >= 0.0) else {
             // Imported logs are untrusted: IDs/provider/model are echoed back to
             // stderr, so strip terminal control sequences first.
             logger::warn(&crate::validation::sanitize_text(&format!(

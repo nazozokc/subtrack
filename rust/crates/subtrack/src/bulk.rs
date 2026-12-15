@@ -160,7 +160,7 @@ pub fn run_bulk_status(parsed: &ParsedArgs) -> i32 {
         logger::fail(&format!("Failed to save database: {}", e));
         return 1;
     }
-    let _ = db::add_audit_log(
+    crate::audit::record(
         &conn,
         "subscription.bulk_status",
         None,
@@ -219,7 +219,7 @@ pub fn run_bulk_delete(parsed: &ParsedArgs) -> i32 {
         logger::fail(&format!("Failed to save database: {}", e));
         return 1;
     }
-    let _ = db::add_audit_log(
+    crate::audit::record(
         &conn,
         "subscription.bulk_delete",
         None,
@@ -304,7 +304,7 @@ pub fn run_bulk_tag_add(parsed: &ParsedArgs) -> i32 {
         logger::fail(&format!("Failed to save database: {}", e));
         return 1;
     }
-    let _ = db::add_audit_log(
+    crate::audit::record(
         &conn,
         "subscription.bulk_tag_add",
         None,

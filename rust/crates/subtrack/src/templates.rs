@@ -208,7 +208,7 @@ pub fn run_template_use(parsed: &ParsedArgs) -> i32 {
     };
     match crate::db::write_subscription(&conn, &new, true) {
         Ok(_) => {
-            let _ = crate::db::add_audit_log(&conn, "template.use", None, None, Some(&name), true);
+            crate::audit::record(&conn, "template.use", None, None, Some(&name), true);
             logger::success(&format!("Added subscription from template: {}", name));
             0
         }
@@ -420,7 +420,7 @@ pub fn run_template_add(parsed: &ParsedArgs) -> i32 {
         return 1;
     }
     if let Ok(conn) = crate::db::open_db() {
-        let _ = crate::db::add_audit_log(&conn, "template.add", None, None, Some(&name), true);
+        crate::audit::record(&conn, "template.add", None, None, Some(&name), true);
     }
     logger::success(&format!("Added template: {}", name));
     0

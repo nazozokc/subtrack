@@ -25,7 +25,7 @@ fn warn_row(line_no: usize, message: &str) {
 }
 
 /// Port of `parseCsvLine`.
-fn parse_csv_line(line: &str) -> Vec<String> {
+pub(crate) fn parse_csv_line(line: &str) -> Vec<String> {
     let mut fields: Vec<String> = Vec::new();
     let mut current = String::new();
     let mut in_quotes = false;
@@ -52,6 +52,38 @@ fn parse_csv_line(line: &str) -> Vec<String> {
     }
     fields.push(current);
     fields
+}
+
+/// Split CSV text into logical records. A newline inside a quoted field is
+/// part of the field value, not a record separator, so exported multi-line
+/// values (notes, for example) re-import intact. CRLF and lone CR line
+/// endings are normalized only outside quotes.
+pub(crate) fn csv_records(input: &str) -> Vec<String> {
+    let mut records: Vec<String> = Vec::new();
+    let mut current = String::new();
+    let mut in_quotes = false;
+    let mut it = input.chars().peekable();
+    while let Some(ch) = it.next() {
+        match ch {
+            '"' => {
+                in_quotes = !in_quotes;
+                current.push(ch);
+            }
+            '\r' if !in_quotes && it.peek() == Some(&'\n') => {}
+            '\r' | '\n' if !in_quotes => {
+                if !current.trim().is_empty() {
+                    records.push(std::mem::take(&mut current));
+                } else {
+                    current.clear();
+                }
+            }
+            _ => current.push(ch),
+        }
+    }
+    if !current.trim().is_empty() {
+        records.push(current);
+    }
+    records
 }
 
 /// Port of `handleImport`.
@@ -91,14 +123,10 @@ pub fn run_import(parsed: &ParsedArgs) -> i32 {
         }
     };
 
-    // Strip BOM and normalize line endings.
-    let normalized = content.replace("\r\n", "\n").replace('\r', "\n");
-    let clean = normalized.strip_prefix('\u{feff}').unwrap_or(&normalized);
-    let lines: Vec<String> = clean
-        .split('\n')
-        .map(|l| l.trim().to_string())
-        .filter(|l| !l.is_empty())
-        .collect();
+    // Strip BOM, then split into logical records so quoted newlines stay
+    // inside their field instead of becoming separate rows.
+    let clean = content.strip_prefix('\u{feff}').unwrap_or(&content);
+    let lines = csv_records(clean);
 
     if lines.len() < 2 {
         logger::fail("CSV file must have a header row and at least one data row");
@@ -340,14 +368,17 @@ pub fn run_import(parsed: &ParsedArgs) -> i32 {
             success, failed, skip_note
         ));
     } else {
-        if success > 0 || failed > 0 {
-            let _ = crate::db::save_db(&conn);
+        if (success > 0 || failed > 0)
+            && let Err(e) = crate::db::save_db(&conn)
+        {
+            logger::fail(&format!("Failed to save imported subscriptions: {}", e));
+            return 1;
         }
         let details = format!(
             "{} imported, {} failed, {} skipped from {}",
             success, failed, skipped, file
         );
-        let _ = crate::db::add_audit_log(
+        crate::audit::record(
             &conn,
             "subscription.import",
             None,
@@ -361,4 +392,44 @@ pub fn run_import(parsed: &ParsedArgs) -> i32 {
         ));
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn records_keep_newlines_inside_quotes() {
+        let input = "name,notes\r\nA,\"line1\nline2\"\r\nB,plain\r\n";
+        let records = csv_records(input);
+        assert_eq!(records.len(), 3);
+        assert_eq!(records[0], "name,notes");
+        assert_eq!(records[1], "A,\"line1\nline2\"");
+        assert_eq!(records[2], "B,plain");
+    }
+
+    #[test]
+    fn records_split_lone_cr_line_endings() {
+        let records = csv_records("h\rA,1\rB,2");
+        assert_eq!(records, vec!["h", "A,1", "B,2"]);
+    }
+
+    #[test]
+    fn exported_multiline_notes_round_trip() {
+        // What export_csv emits for notes = `hello, "world"\nsecond line`.
+        let csv = "name,status,cycle,tags,price,currency,notes\n\
+                   A,active,monthly,,10,USD,\"hello, \"\"world\"\"\nsecond line\"\n";
+        let records = csv_records(csv);
+        assert_eq!(records.len(), 2);
+        let fields = parse_csv_line(&records[1]);
+        assert_eq!(fields[0], "A");
+        assert_eq!(fields[6], "hello, \"world\"\nsecond line");
+    }
+
+    #[test]
+    fn escaped_quotes_do_not_end_the_quoted_field() {
+        let records = csv_records("a,\"x\"\"\ny\"\nb,c");
+        assert_eq!(records.len(), 2);
+        assert_eq!(parse_csv_line(&records[0])[1], "x\"\ny");
+    }
 }

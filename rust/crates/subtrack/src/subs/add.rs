@@ -245,7 +245,7 @@ pub fn run_add(parsed: &ParsedArgs) -> i32 {
                 crate::price::format_price(new_sub.price, &new_sub.currency),
                 new_sub.cycle
             );
-            let _ = crate::db::add_audit_log(
+            crate::audit::record(
                 &conn,
                 "subscription.add",
                 Some("subscription"),

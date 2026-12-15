@@ -29,8 +29,9 @@ fn period_label(period: &str) -> &'static str {
 
 /// "Jun 1–27, 2026" / "Jul 1 – Sep 30, 2026" / "Dec 15, 2025 – Jan 10, 2026".
 fn format_date_range(from: &str, to: &str) -> String {
-    let f = to_date(from).unwrap();
-    let t = to_date(to).unwrap();
+    let (Some(f), Some(t)) = (to_date(from), to_date(to)) else {
+        return format!("{} – {}", from, to);
+    };
     if f.year() == t.year() {
         if f.month() == t.month() {
             format!(

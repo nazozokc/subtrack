@@ -80,11 +80,23 @@ pub fn run(args: Vec<std::ffi::OsString>) -> i32 {
         }));
     });
 
-    let args: Vec<String> = args
-        .into_iter()
-        .filter_map(|a| a.into_string().ok())
-        .collect();
-    let code = cli::run(&args);
+    let mut args_utf8: Vec<String> = Vec::with_capacity(args.len());
+    for arg in args {
+        match arg.into_string() {
+            Ok(s) => args_utf8.push(s),
+            Err(os) => {
+                // Silently dropping the argument would change the command
+                // (for example, lose the path of `import`).
+                logger::fail(&format!(
+                    "Argument is not valid UTF-8: {}",
+                    os.to_string_lossy()
+                ));
+                flush();
+                return 1;
+            }
+        }
+    }
+    let code = cli::run(&args_utf8);
     let exit = logger::exit_code();
     cleanup_temp_files();
     flush();

@@ -40,14 +40,14 @@ static LANGUAGE: OnceLock<Mutex<Language>> = OnceLock::new();
 /// Set the process-wide output language (called from config at startup).
 pub fn set_language(code: &str) {
     let slot = LANGUAGE.get_or_init(|| Mutex::new(Language::En));
-    *slot.lock().unwrap() = Language::from_code(code);
+    *slot.lock().unwrap_or_else(|e| e.into_inner()) = Language::from_code(code);
 }
 
 pub fn language() -> Language {
     LANGUAGE
         .get_or_init(|| Mutex::new(Language::En))
         .lock()
-        .unwrap()
+        .unwrap_or_else(|e| e.into_inner())
         .to_owned()
 }
 

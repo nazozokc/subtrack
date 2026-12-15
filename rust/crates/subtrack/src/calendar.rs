@@ -53,7 +53,7 @@ pub fn run_calendar(parsed: &ParsedArgs) -> i32 {
         _ => now.month(),
     };
     let year = match raw_year {
-        Some(y) if y >= 1 => y,
+        Some(y) if (1..=9999).contains(&y) => y,
         _ => now.year(),
     };
 
@@ -134,10 +134,11 @@ pub fn run_calendar(parsed: &ParsedArgs) -> i32 {
     )));
     logger::log(&ansi::dim(" Su Mo Tu We Th Fr Sa"));
 
-    let first_day = chrono::NaiveDate::from_ymd_opt(year, month, 1)
-        .unwrap()
-        .weekday()
-        .num_days_from_sunday() as i32;
+    let Some(first_date) = chrono::NaiveDate::from_ymd_opt(year, month, 1) else {
+        logger::fail(&format!("Invalid month/year: {}-{}", year, month));
+        return 1;
+    };
+    let first_day = first_date.weekday().num_days_from_sunday() as i32;
     let total_days = days_in_month(year, month);
 
     let mut line = String::new();

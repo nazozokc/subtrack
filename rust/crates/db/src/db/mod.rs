@@ -16,6 +16,7 @@ mod usage;
 
 // Row types moved to the domain layer (`subtrack-core::models`); re-exported
 // here so every `crate::db::<Type>` path keeps resolving unchanged.
+pub use rusqlite::Connection;
 pub use subtrack_core::models::{
     AuditEntry, Expense, ExpenseItem, LlmUsage, NewExpenseItem, NewSubscription, NewSuggestion,
     PriceChange, QueryOptions, SqlValue, Subscription, Suggestion, Trial,

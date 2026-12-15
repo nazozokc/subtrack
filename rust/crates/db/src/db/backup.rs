@@ -176,12 +176,20 @@ fn file_name_of(path: &std::path::Path) -> String {
         .unwrap_or_default()
 }
 
+/// `<path>.sha256` without a lossy UTF-8 round-trip through `display()`
+/// (non-UTF-8 paths would otherwise get the wrong sidecar path).
+fn hash_sidecar_path(path: &std::path::Path) -> std::path::PathBuf {
+    let mut name = path.as_os_str().to_os_string();
+    name.push(".sha256");
+    std::path::PathBuf::from(name)
+}
+
 /// Write `<path>.sha256` with the file's SHA256 (port of `writeBackupHash`).
 pub fn write_backup_hash(path: &std::path::Path) -> std::io::Result<()> {
     let content = std::fs::read(path)?;
     let hash = subtrack_core::crypto::sha256_hex(&content);
     subtrack_core::crypto::write_secret_file(
-        &std::path::PathBuf::from(format!("{}.sha256", path.display())),
+        &hash_sidecar_path(path),
         format!("{}\n", hash).as_bytes(),
     )
 }
@@ -189,7 +197,7 @@ pub fn write_backup_hash(path: &std::path::Path) -> std::io::Result<()> {
 /// Verify `<path>.sha256`. Missing sidecar warns and returns true (port of
 /// `verifyBackupHash`).
 pub fn verify_backup_hash(path: &std::path::Path) -> bool {
-    let hash_path = std::path::PathBuf::from(format!("{}.sha256", path.display()));
+    let hash_path = hash_sidecar_path(path);
     if !hash_path.exists() {
         subtrack_core::logger::warn(&format!(
             "No integrity hash found for \"{}\" — integrity cannot be verified.",
@@ -201,7 +209,9 @@ pub fn verify_backup_hash(path: &std::path::Path) -> bool {
         .unwrap_or_default()
         .trim()
         .to_string();
-    let content = std::fs::read(path).unwrap_or_default();
+    let Ok(content) = std::fs::read(path) else {
+        return false;
+    };
     subtrack_core::crypto::sha256_hex(&content) == expected
 }
 

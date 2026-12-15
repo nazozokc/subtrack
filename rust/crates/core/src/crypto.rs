@@ -79,7 +79,8 @@ impl KdfVersion {
 
 /// Cache key includes the passphrase digest so tests (and any future code)
 /// that switch identity mid-process cannot reuse another identity's key.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+/// Deliberately not `Debug`: the digest must not be printed by accident.
+#[derive(Clone, PartialEq, Eq, Hash)]
 struct DerivedKeyId {
     dir: std::path::PathBuf,
     salt: Vec<u8>,
@@ -102,12 +103,17 @@ fn derive_cached(
         passphrase_digest: sha256_hex(passphrase.as_bytes()),
     };
     let cache = DERIVED_KEYS.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some(key) = cache.lock().unwrap().get(&id) {
+    let guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(key) = guard.get(&id) {
         return Ok(key.clone());
     }
+    drop(guard);
     // Derive outside the lock so a slow KDF does not block unrelated lookups.
     let key = derive_key_with_params(passphrase, salt, version)?;
-    cache.lock().unwrap().insert(id, key.clone());
+    cache
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(id, key.clone());
     Ok(key)
 }
 
@@ -119,9 +125,12 @@ fn is_key_cached(dir: &Path, passphrase: &str, salt: &[u8], version: KdfVersion)
         version,
         passphrase_digest: sha256_hex(passphrase.as_bytes()),
     };
-    DERIVED_KEYS
-        .get()
-        .is_some_and(|cache| cache.lock().unwrap().contains_key(&id))
+    DERIVED_KEYS.get().is_some_and(|cache| {
+        cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains_key(&id)
+    })
 }
 
 /// DB/config directory: SUBSC_CLI_DB_DIR override, else ~/.config/subtrack.
@@ -288,9 +297,9 @@ fn load_or_create_key_file(dir: &std::path::Path) -> std::io::Result<Vec<u8>> {
             // Key missing — generate, persist, and warn (port of getOrCreateKey).
             ensure_private_dir(dir)?;
             let key = generate_key();
-            write_secret_file(&key_path, &key)?;
+            write_secret_file_atomic(&key_path, &key)?;
             let integrity_path = dir.join(".key.sha256");
-            write_secret_file(
+            write_secret_file_atomic(
                 &integrity_path,
                 format!("{}\n", sha256_hex(&key)).as_bytes(),
             )?;
@@ -500,9 +509,23 @@ pub fn write_secret_file_atomic(path: &Path, data: &[u8]) -> std::io::Result<()>
         let _ = std::fs::remove_file(&tmp);
         return Err(e);
     }
+    // Flush before rename: otherwise a crash can leave an empty file in place
+    // of the old one even though the rename was "done".
+    if let Err(e) = std::fs::OpenOptions::new()
+        .write(true)
+        .open(&tmp)
+        .and_then(|f| f.sync_all())
+    {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
     if let Err(e) = std::fs::rename(&tmp, path) {
         let _ = std::fs::remove_file(&tmp);
         return Err(e);
+    }
+    if let Some(parent) = path.parent() {
+        // Persist the rename itself (no-op where directories cannot be fsynced).
+        let _ = std::fs::File::open(parent).and_then(|d| d.sync_all());
     }
     Ok(())
 }
@@ -582,11 +605,40 @@ pub fn legacy_passphrase_key() -> std::io::Result<Option<Vec<u8>>> {
     }
 }
 
+/// Key for decrypting existing ciphertext without ever creating key files.
+///
+/// A fresh directory must stay untouched here: writing a new salt during a
+/// restore would make a backup taken on another machine permanently
+/// undecryptable (the salt is part of the key derivation).
+fn decryption_key_readonly_in(dir: &Path) -> std::io::Result<Option<Vec<u8>>> {
+    if let Some(passphrase) = passphrase_env() {
+        return match existing_salt(dir)? {
+            Some(salt) => {
+                let version = kdf_version_for_dir(dir)?;
+                derive_cached(dir, &passphrase, &salt, version).map(Some)
+            }
+            // Pre-salt install (or a fresh directory holding an old backup):
+            // derive the legacy zero-salt key without writing anything.
+            None => derive_cached(dir, &passphrase, &legacy_salt(), KdfVersion::Legacy).map(Some),
+        };
+    }
+    if dir.join(".key").exists() {
+        return load_or_create_key_file(dir).map(Some);
+    }
+    Err(std::io::Error::other(
+        "Encrypted data found but no encryption key is available. \
+         Restore the .key file or set SUBSC_CLI_DB_PASSPHRASE.",
+    ))
+}
+
 /// Restore fallback: active key, then the previous release's work factor with
 /// the current salt, then the pre-salt zero-salt key.
 pub fn decrypt_with_fallback(data: &[u8]) -> std::io::Result<Option<Vec<u8>>> {
     let dir = config_dir_checked()?;
-    let key = decryption_key()?;
+    // Read-only key lookup: decrypting must never create a salt/marker.
+    let Some(key) = decryption_key_readonly_in(&dir)? else {
+        return Ok(None);
+    };
     if let Some(plain) = decrypt_buffer(&key, data) {
         return Ok(Some(plain));
     }
@@ -666,7 +718,7 @@ fn salt_for_dir(dir: &std::path::Path) -> std::io::Result<Vec<u8>> {
     let mut salt = vec![0u8; SALT_LENGTH];
     getrandom_fill(&mut salt)
         .map_err(|e| std::io::Error::other(format!("OS CSPRNG is unavailable: {e}")))?;
-    write_secret_file(&salt_path, &salt)?;
+    write_secret_file_atomic(&salt_path, &salt)?;
     write_metadata_integrity(dir, SALT_FILE, &salt)?;
     // New installation: record the current work factor so this key stays
     // reproducible. Existing directories never reach this branch, so their
@@ -801,6 +853,21 @@ mod tests {
     /// constant byte) is flagged by CodeQL as a hard-coded crypto value.
     fn generate_key() -> Vec<u8> {
         super::generate_key()
+    }
+
+    #[test]
+    fn decryption_never_creates_key_material() {
+        let dir = scratch("decrypt-readonly");
+        // No passphrase, no .key: must fail without creating anything.
+        assert!(decryption_key_readonly_in(&dir).is_err());
+        assert!(!dir.join(".key").exists());
+        assert!(!dir.join(".key.sha256").exists());
+        assert!(!dir.join(SALT_FILE).exists());
+        assert!(!dir.join(KDF_MARKER_FILE).exists());
+        // Reading an existing salt is side-effect free too.
+        assert!(existing_salt(&dir).unwrap().is_none());
+        assert!(!dir.join(SALT_FILE).exists());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

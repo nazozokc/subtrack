@@ -54,13 +54,13 @@ pub static OUT: Mutex<String> = Mutex::new(String::new());
 pub static ERR: Mutex<String> = Mutex::new(String::new());
 
 pub fn outln(s: &str) {
-    let mut buf = OUT.lock().unwrap();
+    let mut buf = OUT.lock().unwrap_or_else(|e| e.into_inner());
     buf.push_str(s);
     buf.push('\n')
 }
 
 pub fn out_str(s: &str) {
-    OUT.lock().unwrap().push_str(s)
+    OUT.lock().unwrap_or_else(|e| e.into_inner()).push_str(s)
 }
 
 /// consola.log — plain line.
@@ -74,7 +74,7 @@ fn emit(buffer: &Mutex<String>, color: &str, icon: &str, message: &str) {
     } else {
         format!("{} {}", icon, message)
     };
-    let mut buf = buffer.lock().unwrap();
+    let mut buf = buffer.lock().unwrap_or_else(|e| e.into_inner());
     buf.push_str(&line);
     buf.push('\n')
 }
@@ -135,7 +135,7 @@ pub fn flush() {
     use std::io::Write;
 
     let out = {
-        let mut buffer = OUT.lock().unwrap();
+        let mut buffer = OUT.lock().unwrap_or_else(|e| e.into_inner());
         std::mem::take(&mut *buffer)
     };
     if !out.is_empty() {
@@ -146,7 +146,7 @@ pub fn flush() {
     }
 
     let err = {
-        let mut buffer = ERR.lock().unwrap();
+        let mut buffer = ERR.lock().unwrap_or_else(|e| e.into_inner());
         std::mem::take(&mut *buffer)
     };
     if !err.is_empty() {

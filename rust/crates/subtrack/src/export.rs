@@ -89,8 +89,10 @@ pub fn run_export(parsed: &ParsedArgs, depth: usize) -> i32 {
             use std::io::Write;
             let stdout = std::io::stdout();
             let mut h = stdout.lock();
-            let _ = h.write_all(&buf);
-            let _ = h.flush();
+            if let Err(e) = h.write_all(&buf).and_then(|()| h.flush()) {
+                logger::fail(&format!("Failed to write Excel output: {}", e));
+                return 1;
+            }
             return 0;
         }
         _ => return 0,

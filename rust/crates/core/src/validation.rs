@@ -118,11 +118,13 @@ pub fn validate_billing_day(v: &str) -> Result<(), String> {
     if v.trim().is_empty() {
         return Ok(());
     }
-    let n: f64 = v
+    // Parse as an integer: storage uses i64, so "5.0" or "1e1" must not pass
+    // validation only to be silently dropped (or become 0) later.
+    let n: i64 = v
         .trim()
         .parse()
         .map_err(|_| "Enter a number between 1 and 31".to_string())?;
-    if n.fract() != 0.0 || n < 1.0 || n > 31.0 {
+    if !(1..=31).contains(&n) {
         return Err("Enter a number between 1 and 31".to_string());
     }
     Ok(())

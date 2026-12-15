@@ -6,7 +6,7 @@ use crate::date::period_factor;
 use crate::db::{QueryOptions, Subscription, get_subscriptions};
 use crate::fx::{FxRates, fetch_rates, try_convert};
 use crate::json::quote_string;
-use crate::logger::{self, info, log, warn};
+use crate::logger::{self, info, log};
 use crate::parser::ParsedArgs;
 use crate::price::{format_price, round_currency};
 
@@ -208,7 +208,13 @@ pub fn run_budget(parsed: &ParsedArgs) -> i32 {
     };
 
     // Named budgets can filter by categories (tags).
-    let subs = get_subscriptions(&QueryOptions::default()).unwrap_or_default();
+    let subs = match get_subscriptions(&QueryOptions::default()) {
+        Ok(subs) => subs,
+        Err(e) => {
+            logger::fail(&format!("Failed to read subscriptions: {}", e));
+            return 1;
+        }
+    };
     let filtered: Vec<Subscription> = match &budget.categories {
         Some(cats) if !cats.is_empty() => subs
             .into_iter()
@@ -246,15 +252,23 @@ pub fn run_budget(parsed: &ParsedArgs) -> i32 {
         // Convert budget into display currency for a fair comparison.
         match try_convert(budget.amount, &budget.currency, target, &r.rates) {
             Some(v) => budget_display = v,
-            None => warn(&format!(
-                "Cannot convert budget from {} to {} — missing rate",
-                budget.currency, target
-            )),
+            None => {
+                logger::fail(&format!(
+                    "Cannot convert budget from {} to {} — missing rate",
+                    budget.currency, target
+                ));
+                return 1;
+            }
         }
     } else if let (Some(r), true) = (&rates, !budget.currency.is_empty()) {
         let (sum, missing) = convert_totals(&totals, &budget.currency, r);
         if missing {
-            warn("Some prices could not be converted (missing rate)");
+            // A partial sum would understate spending and can make an
+            // over-budget check pass.
+            logger::fail(
+                "Cannot compare against budget: some prices could not be converted (missing FX rate)",
+            );
+            return 1;
         }
         display_currency = Some(budget.currency.clone());
         spending = sum;

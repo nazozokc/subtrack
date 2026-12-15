@@ -181,7 +181,7 @@ groq, together, deepseek, cohere, or omit for interactive.",
         logger::fail(&format!("Failed to add usage entry: {}", e));
         return 1;
     }
-    let _ = crate::db::add_audit_log(
+    crate::audit::record(
         &conn,
         "usage.add",
         Some("usage"),
